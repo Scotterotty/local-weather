@@ -458,8 +458,18 @@
   const tagFor = (g, it, date) => g === "month" ? "Monthly · " + MONTHS[date.getMonth()] : it.when === "d" ? "Daily" : it.when === "w" ? "This week" : DAYS[Number(it.when)];
   function tasksFor(k, date) {
     const out = [];
+    const dow = mod(date.getDay() + 6, 7), dk = ymd(date);
     GROUPS.forEach(([g]) => cfg[g].jobs.forEach((job, j) => job.items.forEach((it) => {
-      if (!it.t || !applies(g, it, date) || itemHolder(g, j, it, date) !== k) return;
+      if (!it.t) return;
+      // A one-day chore (Tuesday: change sheets) that wasn't ticked on its day stays on the list for the rest of that
+      // week until someone ticks it. Ticking it saves on its own day, and it stays shown (done) for the day it was ticked.
+      if (g === "week" && /^\d$/.test(it.when) && Number(it.when) < dow) {
+        const due = addDays(monday(date), Number(it.when)), key = checkKey(g, it, due), c = checks[key];
+        if (itemHolder(g, j, it, due) !== k || (c && c !== dk)) return;
+        out.push({ g, j, it, key, tag: DAYS[Number(it.when)] + (c ? "" : " · not done yet"), late: !c, due });
+        return;
+      }
+      if (!applies(g, it, date) || itemHolder(g, j, it, date) !== k) return;
       out.push({ g, j, it, key: checkKey(g, it, date), tag: tagFor(g, it, date) });
     })));
     return out.sort((a, b) => rank(a.g, a.it) - rank(b.g, b.it));
@@ -591,6 +601,7 @@
 .ch-card li { margin: 3px 0; overflow-wrap: anywhere; }
 .ch-card p { margin: 0; }
 .ch-when { font-weight: 700; }
+.ch-task .tag.late { color: var(--warm, #c2410c); }
 .ch-done { align-items: center; padding-top: 6px; }
 .ch-done.top { padding-top: 0; }
 .ch-saved { margin: 6px 0 0; font-weight: 700; color: var(--accent); }
@@ -718,16 +729,16 @@
     renderBoard();
   }
   function swapMenu(t, cur) {
-    const { g, it } = t;
+    const { g, it } = t, on = t.due || view;   // a late one-day chore is swapped for its own day
     const scopes = g === "month" ? [["m", "This month"]] : it.when === "w" ? [["w", "This week"]]
       : it.when === "d" ? [["d", "Just today"], ["w", "All week"]] : [["d", "This " + DAYS[Number(it.when)]]];
     if (!scopes.some((s) => s[0] === swap.scope)) swap.scope = scopes[0][0];
-    const applied = itemScopes(g, it).map((s) => perKey(s, view) + ":" + it.id).filter((k) => okKid(ovr[k]));
+    const applied = itemScopes(g, it).map((s) => perKey(s, on) + ":" + it.id).filter((k) => okKid(ovr[k]));
     return h("div", { class: "ch-swapmenu" },
       h("div", { class: "ch-lab" }, "Give “" + it.t + "” to"),
       h("div", { class: "ch-row" }, cfg.kids.map((nm, k) => h("button", { class: "ch-kidbtn", type: "button", style: "--kc:" + KID_COLORS[k % 8] + ";--kc-ink:color-mix(in srgb," + KID_COLORS[k % 8] + " 50%,var(--fg))",
         "aria-pressed": k === cur ? "true" : "false", disabled: k === cur,
-        onclick: () => { const key = perKey(swap.scope, view) + ":" + it.id; swap = null; setOverride(key, k); } }, nm))),
+        onclick: () => { const key = perKey(swap.scope, on) + ":" + it.id; swap = null; setOverride(key, k); } }, nm))),
       scopes.length > 1
         ? h("div", { class: "ch-row" }, h("span", { class: "ch-lab" }, "For"), scopes.map(([s, l]) => h("button", { class: "ch-scope", type: "button", "aria-pressed": swap.scope === s ? "true" : "false", onclick: () => { swap.scope = s; renderBoard(); } }, l)))
         : h("div", { class: "ch-lab" }, "For " + scopes[0][1].toLowerCase()),
@@ -737,11 +748,11 @@
   }
   function taskRow(t, k) {
     const on = !!checks[t.key], id = "chk-" + t.key.replace(/[^\w-]/g, "_");
-    const swapped = itemHolder(t.g, t.j, t.it, view) !== jobHolder(t.g, t.j, view);
+    const swapped = itemHolder(t.g, t.j, t.it, t.due || view) !== jobHolder(t.g, t.j, t.due || view);
     const open = !!(swap && swap.id === t.it.id);
     const row = h("div", { class: "ch-task" + (on ? " done" : "") },
-      h("input", { type: "checkbox", id, checked: on, onchange: (e) => { if (e.target.checked) checks[t.key] = true; else delete checks[t.key]; save(); renderBoard(); } }),
-      h("label", { for: id }, h("div", { class: "tag" }, t.tag + (swapped ? " · swapped" : "")), h("div", { class: "txt" }, t.it.t)),
+      h("input", { type: "checkbox", id, checked: on, onchange: (e) => { if (e.target.checked) checks[t.key] = ymd(view); else delete checks[t.key]; save(); renderBoard(); } }),
+      h("label", { for: id }, h("div", { class: "tag" + (t.late ? " late" : "") }, t.tag + (swapped ? " · swapped" : "")), h("div", { class: "txt" }, t.it.t)),
       h("button", { class: "ch-swapbtn", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Reassign " + t.it.t, onclick: () => toggleSwap(t.it.id) }, "Swap"));
     return open ? [row, swapMenu(t, k)] : [row];
   }
