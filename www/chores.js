@@ -361,6 +361,13 @@
     // Earlier versions kept yearly chores as jobs that rotated; now they're one list nobody is assigned to.
     const yearly = Array.isArray(c.yearly) ? c.yearly : c.year && Array.isArray(c.year.jobs) ? c.year.jobs.flatMap((j) => (j && j.items) || []) : DEF.yearly;
     out.yearly = yearly.slice(0, 40).map((x, i) => normItem(x, "year", i));
+    // Every chore needs its own id: checkmarks and swaps are saved by id. Charts converted from the first version could
+    // reuse one (each old list numbered its chores from s0), so two chores in a job ticked together. Give repeats a new id.
+    const seen = new Set();
+    [...GROUPS.flatMap(([g]) => out[g].jobs.flatMap((j) => j.items)), ...out.yearly].forEach((it) => {
+      while (seen.has(it.id)) it.id = newId();
+      seen.add(it.id);
+    });
     return out;
   }
   const saved = store.get(KEY);
