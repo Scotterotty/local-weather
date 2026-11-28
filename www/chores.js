@@ -194,77 +194,78 @@
     "Venus spins backward compared with most of the other planets."
   ];
 
-  // One riddle a day for ages about 4 to 15: the list mixes easy ones for little kids with trickier ones for older kids.
+  // One riddle a day for ages about 11 to 15: wordplay, logic and lateral-thinking puzzles.
   const RIDDLES = [
-    ["What has to be broken before you can use it?", "An egg."],
-    ["What has hands and a face but can't smile?", "A clock."],
-    ["What gets wetter the more it dries?", "A towel."],
-    ["What has legs but can't walk?", "A table."],
-    ["I'm tall when I'm young and short when I'm old. What am I?", "A candle."],
-    ["What has a neck but no head?", "A bottle."],
-    ["What goes up but never comes down?", "Your age."],
-    ["What has one eye but can't see?", "A needle."],
-    ["What can you catch but not throw?", "A cold."],
-    ["What has teeth but can't bite?", "A comb."],
-    ["What is full of holes but still holds water?", "A sponge."],
     ["The more you take, the more you leave behind. What are they?", "Footsteps."],
-    ["What month of the year has 28 days?", "All of them."],
-    ["What can travel around the world while staying in a corner?", "A stamp."],
-    ["What has a thumb and four fingers but isn't alive?", "A glove."],
-    ["What belongs to you, but other people use it more than you do?", "Your name."],
-    ["What has many keys but can't open a single lock?", "A piano."],
-    ["What runs but never walks, and has a mouth but never talks?", "A river."],
-    ["What can you hold in your right hand but never in your left hand?", "Your left hand."],
-    ["What has a head and a tail but no body?", "A coin."],
-    ["What is black when it's clean and white when it's dirty?", "A chalkboard."],
-    ["What goes up when rain comes down?", "An umbrella."],
-    ["What has words but never speaks?", "A book."],
-    ["What do you call a bear with no ears?", "A 'b'."],
-    ["What has four wheels and flies?", "A garbage truck."],
-    ["If you have me, you want to share me. If you share me, you don't have me. What am I?", "A secret."],
-    ["What can fill a room but takes up no space?", "Light."],
-    ["What has an eye but can't see, and is the calmest part of a storm?", "A hurricane (its eye)."],
-    ["What kind of room has no doors or windows?", "A mushroom."],
-    ["What is always in front of you but can't be seen?", "The future."],
-    ["Where does today come before yesterday?", "In the dictionary."],
-    ["What has bark but no bite?", "A tree."],
-    ["What can you break without touching it?", "A promise."],
+    ["What can you break, even if you never pick it up or touch it?", "A promise."],
     ["What is so fragile that saying its name breaks it?", "Silence."],
-    ["What gets bigger the more you take away from it?", "A hole."],
-    ["What building has the most stories?", "A library."],
-    ["What starts with T, ends with T, and has T in it?", "A teapot."],
-    ["What can you hear but not see or touch, even though you control it?", "Your voice."],
-    ["I have cities but no houses, forests but no trees, and water but no fish. What am I?", "A map."],
-    ["What has to be given before it can be kept?", "Your word (a promise)."],
-    ["A rooster lays an egg on top of a barn roof. Which way does it roll?", "It doesn't. Roosters don't lay eggs."],
-    ["What do you call a fish with no eyes?", "A fsh."],
-    ["What can you serve but never eat?", "A tennis ball."],
-    ["What has lots of eyes but can't see?", "A potato."],
-    ["What is yellow, long and sweet, and monkeys love it?", "A banana."],
-    ["I have stripes and I say 'roar'. What am I?", "A tiger."],
-    ["I go 'moo' and give you milk. What am I?", "A cow."],
-    ["What is white, falls from the sky in winter, and makes a good snowman?", "Snow."],
-    ["What has wings, can fly, and says 'tweet'?", "A bird."],
-    ["What do you wear on your feet before you put on your shoes?", "Socks."],
-    ["What has four legs in the morning, two at noon, and three in the evening?", "A person: crawling as a baby, walking, then using a cane when old."],
-    ["Mary's father has five daughters: Nana, Nene, Nini, Nono. What is the fifth daughter's name?", "Mary."],
-    ["How many times can you subtract 10 from 100?", "Once. After that, you're subtracting from 90."],
-    ["A man pushes his car to a hotel and tells the owner he's bankrupt. What's going on?", "He's playing Monopoly."],
-    ["What 5-letter word becomes shorter when you add two letters to it?", "Short (shorter)."],
-    ["What has 13 hearts but no other organs?", "A deck of cards."],
-    ["What invention lets you look right through a wall?", "A window."],
-    ["Forward I am heavy, but backward I am not. What am I?", "Ton (backward: not)."],
-    ["What word is spelled wrong in every dictionary?", "Wrong."],
-    ["I'm light as a feather, but the strongest person can't hold me for five minutes. What am I?", "Your breath."],
-    ["Two fathers and two sons go fishing. They catch three fish, and each gets one. How?", "They are a grandfather, father and son."],
+    ["I have cities, but no houses. I have mountains, but no trees. I have water, but no fish. What am I?", "A map."],
     ["What comes once in a minute, twice in a moment, but never in a thousand years?", "The letter M."],
-    ["If two's company and three's a crowd, what are four and five?", "Nine."],
-    ["What can you keep after giving it to someone?", "Your word."],
-    ["What goes through towns and over hills but never moves?", "A road."],
-    ["What has a ring but no finger?", "A telephone."],
-    ["What has cities, mountains and rivers, and fits in your pocket?", "A map (or a phone)."],
-    ["What number do you get when you multiply all the numbers on a phone keypad?", "Zero."],
-    ["A girl has as many brothers as sisters, but each brother has only half as many brothers as sisters. How many brothers and sisters are there?", "Four sisters and three brothers."]
+    ["Forward I am heavy, but backward I am not. What am I?", "The word “ton” (backward it’s “not”)."],
+    ["What 5-letter word becomes shorter when you add two letters to it?", "Short (shorter)."],
+    ["Mary's father has five daughters: Nana, Nene, Nini and Nono. What is the fifth daughter's name?", "Mary."],
+    ["How many times can you subtract 10 from 100?", "Once. After that you're subtracting from 90."],
+    ["A man pushes his car to a hotel and tells the owner he's bankrupt. Why?", "He's playing Monopoly."],
+    ["Two fathers and two sons go fishing. They catch three fish and each gets one. How?", "There are only three people: a grandfather, his son and his grandson."],
+    ["A girl has as many brothers as sisters, but each brother has only half as many brothers as sisters. How many brothers and sisters are in the family?", "Four sisters and three brothers."],
+    ["What word is spelled wrong in every dictionary?", "“Wrong.”"],
+    ["I'm light as a feather, yet the strongest person can't hold me for more than a few minutes. What am I?", "Your breath."],
+    ["What has 13 hearts but no other organs?", "A deck of cards."],
+    ["If you multiply all the numbers on a phone keypad together, what do you get?", "Zero (there's a 0 on it)."],
+    ["A doctor and a bus driver are both in love with the same woman, Sarah. The bus driver goes on a week-long trip and gives Sarah seven apples. Why?", "An apple a day keeps the doctor away."],
+    ["What can run but never walks, has a mouth but never talks, has a head but never weeps, and has a bed but never sleeps?", "A river."],
+    ["You see a boat full of people, yet there isn't a single person on board. How?", "Everyone on it is married."],
+    ["What gets bigger the more you take away from it?", "A hole."],
+    ["A man is looking at a photo. Someone asks who it is. He says, “Brothers and sisters I have none, but that man's father is my father's son.” Who is in the photo?", "His son."],
+    ["What can you hold in your left hand but never in your right hand?", "Your right elbow."],
+    ["A rooster lays an egg exactly on the peak of a barn roof. Which side does it roll down?", "Neither. Roosters don't lay eggs."],
+    ["What has a neck but no head, two arms but no hands?", "A shirt."],
+    ["I am an odd number. Take away one letter and I become even. What number am I?", "Seven (take away the s: “even”)."],
+    ["What word contains all 26 letters but has only three syllables?", "Alphabet."],
+    ["A clerk at a butcher shop is 5'10\" tall and wears size 13 shoes. What does he weigh?", "Meat."],
+    ["How can you drop a raw egg onto a concrete floor without cracking it?", "Concrete floors are very hard to crack."],
+    ["Which is heavier: a pound of feathers or a pound of bricks?", "Neither. They both weigh a pound."],
+    ["If there are three apples and you take away two, how many apples do you have?", "Two, the ones you took."],
+    ["What belongs to you, but other people use it more than you do?", "Your name."],
+    ["What has an eye but cannot see, and is the calmest part of a storm?", "A hurricane."],
+    ["The person who makes it doesn't want it. The person who buys it doesn't use it. The person who uses it doesn't know it. What is it?", "A coffin."],
+    ["I speak without a mouth and hear without ears. I have no body, but I come alive with the wind. What am I?", "An echo."],
+    ["What has keys but can't open locks, space but no room, and you can enter but not go inside?", "A keyboard."],
+    ["Throw away the outside and cook the inside, then eat the outside and throw away the inside. What is it?", "Corn on the cob."],
+    ["If you have me, you want to share me. If you share me, you haven't got me. What am I?", "A secret."],
+    ["Turn me on my side and I am everything. Cut me in half and I am nothing. What am I?", "The number 8 (∞ on its side, 0s when cut in half)."],
+    ["What comes down but never goes up?", "Rain."],
+    ["Before Mount Everest was discovered, what was the highest mountain in the world?", "Mount Everest. It was still the highest, just not yet measured."],
+    ["A man was outside in the rain with no umbrella or hat, yet not a single hair on his head got wet. How?", "He was bald."],
+    ["You're in a race and you pass the person in second place. What place are you in now?", "Second."],
+    ["What can travel all around the world while staying in one corner?", "A stamp."],
+    ["How many months have 28 days?", "All twelve."],
+    ["Using only addition, how can you add eight 8s to get 1,000?", "888 + 88 + 8 + 8 + 8 = 1,000."],
+    ["A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?", "5 cents (the bat is $1.05)."],
+    ["If it takes 5 machines 5 minutes to make 5 widgets, how long would it take 100 machines to make 100 widgets?", "5 minutes."],
+    ["A lily pad patch doubles in size every day. It covers the whole lake on day 48. On what day did it cover half the lake?", "Day 47."],
+    ["What is always coming but never arrives?", "Tomorrow."],
+    ["What word starts with E, ends with E, but usually contains only one letter?", "Envelope."],
+    ["What has many teeth but can't bite, and helps you look your best?", "A comb."],
+    ["What do the numbers 11, 69 and 88 have in common?", "They read the same upside down."],
+    ["A cowboy rides into town on Friday, stays three days, and leaves on Friday. How?", "His horse is named Friday."],
+    ["What 4-letter word can be written forward, backward or upside down, and can still be read from left to right?", "NOON."],
+    ["What goes through cities and fields but never moves?", "A road."],
+    ["Which word in the English language becomes shorter when it is lengthened?", "Short."],
+    ["What can fill a room but takes up no space?", "Light."],
+    ["I have branches, but no fruit, trunk or leaves. What am I?", "A bank."],
+    ["What begins with T, ends with T, and has T in it?", "A teapot."],
+    ["The day before yesterday I was 13. Next year I'll be 16. How is that possible?", "Today is January 1 and my birthday is December 31."],
+    ["A woman shoots her husband, holds him underwater for five minutes, then hangs him. Later they go out to dinner. How?", "She took his photo, developed it and hung it up to dry."],
+    ["Three doctors say Robert is their brother. Robert says he has no brothers. Who is lying?", "Nobody. The doctors are his sisters."],
+    ["What can be cracked, made, told and played?", "A joke."],
+    ["Feed me and I live, give me a drink and I die. What am I?", "Fire."],
+    ["I have a head and a tail that will never meet. Having too many of me is always a treat. What am I?", "A coin."],
+    ["What number comes next: 1, 11, 21, 1211, 111221, ...?", "312211. Each line describes the one before it (“one 1” = 11, “two 1s” = 21, ...)."],
+    ["What is the next letter in this series: O, T, T, F, F, S, S, E, ...?", "N (One, Two, Three, Four, Five, Six, Seven, Eight, Nine)."],
+    ["A word I know, six letters it contains. Remove one letter and twelve remains. What is it?", "Dozens."],
+    ["Poor people have it. Rich people need it. If you eat it, you die. What is it?", "Nothing."],
+    ["What runs around the whole yard without moving?", "A fence."]
   ];
 
   // ---------- small helpers ----------
@@ -372,7 +373,26 @@
   }
   const saved = store.get(KEY);
   let cfg = normalize(saved && saved.cfg), checks = (saved && saved.checks) || {}, ovr = (saved && saved.cfg && saved.cfg.v === 2 && saved.ovr) || {};
-  const save = () => store.set(KEY, { cfg, checks, ovr });
+  const save = () => { store.set(KEY, { cfg, checks, ovr }); shareWithWidget(); };
+  // In the Android Chores app, hand the next two weeks of chores to the home-screen widget (it can't run this page's code).
+  // Saved through Capacitor Preferences as lw.choresWidget right after each save (a microtask, so it runs once the whole
+  // script has loaded); the app redraws the widget when it goes to the background.
+  let widgetTimer = null;
+  function shareWithWidget() {
+    const prefs = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences : null;
+    if (!prefs) return;
+    if (widgetTimer) return;               // already queued for this turn
+    widgetTimer = Promise.resolve().then(() => {
+      widgetTimer = null;
+      const days = {}, start = noon(new Date());
+      for (let i = 0; i < 14; i++) {
+        const d = addDays(start, i);
+        days[ymd(d)] = cfg.kids.map((_, k) => tasksFor(k, d).map((x) => ({ t: x.it.t, tag: x.tag, done: !!checks[x.key] })));
+      }
+      const data = { v: 1, saved: Date.now(), kids: cfg.kids.map((nm, k) => ({ n: nm, c: KID_COLORS[k % 8] })), days };
+      prefs.set({ key: "lw.choresWidget", value: JSON.stringify(data) }).catch(() => {});
+    });
+  }
   save();           // keeps this week's line-up from moving on the next visit, and stores a migrated chart
 
   const n = () => cfg.kids.length;
@@ -438,8 +458,18 @@
   const tagFor = (g, it, date) => g === "month" ? "Monthly · " + MONTHS[date.getMonth()] : it.when === "d" ? "Daily" : it.when === "w" ? "This week" : DAYS[Number(it.when)];
   function tasksFor(k, date) {
     const out = [];
+    const dow = mod(date.getDay() + 6, 7), dk = ymd(date);
     GROUPS.forEach(([g]) => cfg[g].jobs.forEach((job, j) => job.items.forEach((it) => {
-      if (!it.t || !applies(g, it, date) || itemHolder(g, j, it, date) !== k) return;
+      if (!it.t) return;
+      // A one-day chore (Tuesday: change sheets) that wasn't ticked on its day stays on the list for the rest of that
+      // week until someone ticks it. Ticking it saves on its own day, and it stays shown (done) for the day it was ticked.
+      if (g === "week" && /^\d$/.test(it.when) && Number(it.when) < dow) {
+        const due = addDays(monday(date), Number(it.when)), key = checkKey(g, it, due), c = checks[key];
+        if (itemHolder(g, j, it, due) !== k || (c && c !== dk)) return;
+        out.push({ g, j, it, key, tag: DAYS[Number(it.when)] + (c ? "" : " · not done yet"), late: !c, due });
+        return;
+      }
+      if (!applies(g, it, date) || itemHolder(g, j, it, date) !== k) return;
       out.push({ g, j, it, key: checkKey(g, it, date), tag: tagFor(g, it, date) });
     })));
     return out.sort((a, b) => rank(a.g, a.it) - rank(b.g, b.it));
@@ -459,6 +489,15 @@
     unlockedUntil = 0; swap = null;
     const d = document.getElementById("chEditor"); if (d) d.open = false;
     if (built) renderBoard();
+  }
+  function saveAndLock() {
+    const a = document.activeElement;
+    if (a && a.closest && a.closest("#chEd") && a.blur) a.blur();     // fires the field's change handler, which saves
+    save();
+    clearTimeout(lockTimer); relock();
+    const c = document.getElementById("chChart"), note = document.getElementById("chSaved");
+    if (note) { note.hidden = false; clearTimeout(saveAndLock.t); saveAndLock.t = setTimeout(() => { note.hidden = true; }, 4000); }
+    if (c) c.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function unlock() {
     unlockedUntil = Date.now() + UNLOCK_MS;
@@ -562,6 +601,11 @@
 .ch-card li { margin: 3px 0; overflow-wrap: anywhere; }
 .ch-card p { margin: 0; }
 .ch-when { font-weight: 700; }
+.ch-task .tag.late { color: var(--warm, #c2410c); }
+.ch-done { align-items: center; padding-top: 6px; }
+.ch-done.top { padding-top: 0; }
+.ch-saved { margin: 6px 0 0; font-weight: 700; color: var(--accent); }
+.ch-saved[hidden] { display: none; }
 .ch-share { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
 .ch-code { font: 500 .8rem ui-monospace, monospace; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); resize: vertical; word-break: break-all; }
 .ch-code[hidden] { display: none; }
@@ -635,6 +679,7 @@
         h("div", { class: "ch-kids", id: "chKids" }),
         h("section", { class: "panel" },
           h("h2", { class: "label" }, "The chart"),
+          h("p", { class: "ch-saved", id: "chSaved", role: "status", hidden: true }, "Saved and locked."),
           h("div", { id: "chChart" })),
         h("details", { class: "panel ch-det", id: "chEditor" }, h("summary", null, "Edit the chart: names, jobs, chores and who has what"), h("div", { class: "ch-ed", id: "chEd" })),
         h("p", { class: "ch-foot" }, "Chores are saved on this device only. On an iPad, set them up from the Home Screen icon, since Safari and the icon keep separate storage.")),
@@ -684,16 +729,16 @@
     renderBoard();
   }
   function swapMenu(t, cur) {
-    const { g, it } = t;
+    const { g, it } = t, on = t.due || view;   // a late one-day chore is swapped for its own day
     const scopes = g === "month" ? [["m", "This month"]] : it.when === "w" ? [["w", "This week"]]
       : it.when === "d" ? [["d", "Just today"], ["w", "All week"]] : [["d", "This " + DAYS[Number(it.when)]]];
     if (!scopes.some((s) => s[0] === swap.scope)) swap.scope = scopes[0][0];
-    const applied = itemScopes(g, it).map((s) => perKey(s, view) + ":" + it.id).filter((k) => okKid(ovr[k]));
+    const applied = itemScopes(g, it).map((s) => perKey(s, on) + ":" + it.id).filter((k) => okKid(ovr[k]));
     return h("div", { class: "ch-swapmenu" },
       h("div", { class: "ch-lab" }, "Give “" + it.t + "” to"),
       h("div", { class: "ch-row" }, cfg.kids.map((nm, k) => h("button", { class: "ch-kidbtn", type: "button", style: "--kc:" + KID_COLORS[k % 8] + ";--kc-ink:color-mix(in srgb," + KID_COLORS[k % 8] + " 50%,var(--fg))",
         "aria-pressed": k === cur ? "true" : "false", disabled: k === cur,
-        onclick: () => { const key = perKey(swap.scope, view) + ":" + it.id; swap = null; setOverride(key, k); } }, nm))),
+        onclick: () => { const key = perKey(swap.scope, on) + ":" + it.id; swap = null; setOverride(key, k); } }, nm))),
       scopes.length > 1
         ? h("div", { class: "ch-row" }, h("span", { class: "ch-lab" }, "For"), scopes.map(([s, l]) => h("button", { class: "ch-scope", type: "button", "aria-pressed": swap.scope === s ? "true" : "false", onclick: () => { swap.scope = s; renderBoard(); } }, l)))
         : h("div", { class: "ch-lab" }, "For " + scopes[0][1].toLowerCase()),
@@ -703,11 +748,11 @@
   }
   function taskRow(t, k) {
     const on = !!checks[t.key], id = "chk-" + t.key.replace(/[^\w-]/g, "_");
-    const swapped = itemHolder(t.g, t.j, t.it, view) !== jobHolder(t.g, t.j, view);
+    const swapped = itemHolder(t.g, t.j, t.it, t.due || view) !== jobHolder(t.g, t.j, t.due || view);
     const open = !!(swap && swap.id === t.it.id);
     const row = h("div", { class: "ch-task" + (on ? " done" : "") },
-      h("input", { type: "checkbox", id, checked: on, onchange: (e) => { if (e.target.checked) checks[t.key] = true; else delete checks[t.key]; save(); renderBoard(); } }),
-      h("label", { for: id }, h("div", { class: "tag" }, t.tag + (swapped ? " · swapped" : "")), h("div", { class: "txt" }, t.it.t)),
+      h("input", { type: "checkbox", id, checked: on, onchange: (e) => { if (e.target.checked) checks[t.key] = ymd(view); else delete checks[t.key]; save(); renderBoard(); } }),
+      h("label", { for: id }, h("div", { class: "tag" + (t.late ? " late" : "") }, t.tag + (swapped ? " · swapped" : "")), h("div", { class: "txt" }, t.it.t)),
       h("button", { class: "ch-swapbtn", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Reassign " + t.it.t, onclick: () => toggleSwap(t.it.id) }, "Swap"));
     return open ? [row, swapMenu(t, k)] : [row];
   }
@@ -884,7 +929,13 @@
         h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { cfg.yearly.splice(pos, 1); redraw(); } }, "×")))),
       h("div", { class: "ch-row", style: "margin-top:8px" },
         h("button", { class: "ch-btn", type: "button", disabled: cfg.yearly.length >= 40, onclick: () => { const id = newId(); cfg.yearly.push({ id, t: "" }); lastAdded = id; redraw(); } }, "Add a yearly chore")));
-    ed.replaceChildren(kidsRow, ...groups, yearly, shareBox());
+    // Every change saves as soon as you leave a field; this button just makes it feel finished: it saves whatever field
+    // is still being typed in, closes the editor, locks it again and shows the chart.
+    const doneBtn = (top) => h("div", { class: "ch-row ch-done" + (top ? " top" : "") },
+      // pointerdown, not just click: leaving a text field redraws the editor, which would swallow the click.
+      h("button", { class: "ch-btn pri", type: "button", onpointerdown: (e) => { e.preventDefault(); saveAndLock(); }, onclick: saveAndLock }, "Save and lock"),
+      h("span", { class: "ch-sub" }, "Changes save as you go."));
+    ed.replaceChildren(doneBtn(true), kidsRow, ...groups, yearly, shareBox(), doneBtn(false));
     if (lastAdded) { const el = ed.querySelector('input[data-id="' + lastAdded + '"]'); if (el) el.focus(); lastAdded = null; }
   }
 

@@ -3,6 +3,8 @@ package com.scotterotty.localweather;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -19,8 +21,14 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
-        // The Chores app (same code, its own app id) has no widget or Weather DJ.
-        if (!"com.scotterotty.localweather".equals(getPackageName())) return;
+        // The Chores app (same code, its own app id) has its own widget and no Weather DJ. Redraw the Chores widget now and
+        // again shortly after, since the page saves its latest checkmarks a moment after the tap.
+        if (!"com.scotterotty.localweather".equals(getPackageName())) {
+            ChoresWidget.refreshAll(this);
+            final Context app = getApplicationContext();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> ChoresWidget.refreshAll(app), 1500);
+            return;
+        }
         // The app may have just found a new location or changed units; bring the widget up to date.
         WidgetUpdateWorker.refreshNow(this);
         // Weather DJ may have been turned on or off.
