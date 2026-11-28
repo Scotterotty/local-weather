@@ -562,6 +562,10 @@
 .ch-card li { margin: 3px 0; overflow-wrap: anywhere; }
 .ch-card p { margin: 0; }
 .ch-when { font-weight: 700; }
+.ch-share { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.ch-code { font: 500 .8rem ui-monospace, monospace; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); resize: vertical; word-break: break-all; }
+.ch-code[hidden] { display: none; }
+.ch-sharemsg { min-height: 1.2em; font-weight: 600; color: var(--accent) !important; }
 .ch-stay { display: flex; gap: 8px; align-items: center; font-size: .85rem; font-weight: 600; min-height: 32px; }
 .ch-stay input { width: 20px; height: 20px; accent-color: var(--accent); }
 .ch-yearly { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -809,6 +813,55 @@
         h("button", { class: "ch-btn", type: "button",
           onclick: () => { if (!confirm("Remove " + jobName(g, j) + " and its chores?")) return; restructure(g, () => { cfg[g].jobs.splice(j, 1); }); redraw(); } }, "Remove " + jobName(g, j))));
   }
+  // ---------- copy the chart to another device ----------
+  // Each device keeps its own chart, so this turns the setup (names, jobs, chores, who has what) into a code you can
+  // send to another device and paste there. Checkmarks and swaps stay with each device.
+  const CODE_TAG = "CHORES1:";
+  function chartCode() {
+    const json = JSON.stringify({ cfg });
+    return CODE_TAG + btoa(String.fromCharCode(...new TextEncoder().encode(json)));
+  }
+  function readCode(text) {
+    const m = String(text || "").replace(/\s+/g, "").match(/CHORES1:([A-Za-z0-9+/=]+)/);
+    if (!m) return null;
+    try {
+      const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0))));
+      return data && data.cfg && data.cfg.v === 2 && Array.isArray(data.cfg.kids) ? data.cfg : null;
+    } catch (e) { return null; }
+  }
+  async function copyText(text, area) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back below */ }
+    area.hidden = false; area.value = text; area.focus(); area.select();
+    try { return document.execCommand("copy"); } catch (e) { return false; }
+  }
+  let shareNote = "";
+  function shareBox() {
+    const msg = h("p", { class: "ch-sharemsg", role: "status" }, shareNote);
+    shareNote = "";
+    const out = h("textarea", { class: "ch-code", readonly: true, rows: "3", hidden: true, "aria-label": "Chart code" });
+    const inp = h("textarea", { class: "ch-code", rows: "3", placeholder: "Paste a chart code here", "aria-label": "Paste a chart code" });
+    return h("div", { class: "ch-share" },
+      h("div", { class: "title ch-sub", style: "margin-bottom:2px" }, "Copy this chart to another device"),
+      h("p", { style: "margin-bottom:8px" }, "Each phone and iPad keeps its own chart. Tap Copy chart, send the code to yourself (a text or email works), then on the other device open Edit the chart, paste it below and tap Use this chart. Names, jobs, chores and who has what come across; checkmarks stay on each device."),
+      h("div", { class: "ch-row" },
+        h("button", { class: "ch-btn pri", type: "button", onclick: async () => {
+          const code = chartCode();
+          if (await copyText(code, out)) msg.textContent = "Copied. Paste it on the other device.";
+          else { out.hidden = false; out.value = code; out.select(); msg.textContent = "Select the code above and copy it."; }
+        } }, "Copy chart"),
+        navigator.share ? h("button", { class: "ch-btn", type: "button", onclick: () => { navigator.share({ title: "Chore chart", text: chartCode() }).catch(() => {}); } }, "Share…") : null),
+      out, inp,
+      h("div", { class: "ch-row" },
+        h("button", { class: "ch-btn", type: "button", onclick: () => {
+          const c = readCode(inp.value);
+          if (!c) { msg.textContent = "That doesn't look like a chart code. Copy the whole code, starting with CHORES1:"; return; }
+          if (!confirm("Replace this device's chart with the pasted one? Checkmarks for chores that are on both stay.")) return;
+          cfg = normalize(c); ovr = {}; swap = null;
+          shareNote = "Done. This device now has the same chart."; redraw();
+        } }, "Use this chart")),
+      msg);
+  }
+
   function renderEditor() {
     const ed = q("chEd"), N = n(), now = new Date();
     const kidsRow = h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:6px" }, "Names"),
@@ -831,7 +884,7 @@
         h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { cfg.yearly.splice(pos, 1); redraw(); } }, "×")))),
       h("div", { class: "ch-row", style: "margin-top:8px" },
         h("button", { class: "ch-btn", type: "button", disabled: cfg.yearly.length >= 40, onclick: () => { const id = newId(); cfg.yearly.push({ id, t: "" }); lastAdded = id; redraw(); } }, "Add a yearly chore")));
-    ed.replaceChildren(kidsRow, ...groups, yearly);
+    ed.replaceChildren(kidsRow, ...groups, yearly, shareBox());
     if (lastAdded) { const el = ed.querySelector('input[data-id="' + lastAdded + '"]'); if (el) el.focus(); lastAdded = null; }
   }
 
