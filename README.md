@@ -6,7 +6,7 @@ The app is one web page (`www/index.html`) wrapped as a native iOS and Android a
 
 ## Chores tab
 
-Web version only (the Android and iOS app leave it out). A fifth tab for the kids' chores: daily, weekly and monthly chores that rotate one kid to the right each week (monthly: each month), chores pinned to one kid, one-tap swaps for a day, week or month, a joke and fun fact of the day, and a slide-out "what to wear" panel fed by the live forecast. It's all in `www/chores.js` and is saved on the device only (`lw.chores`). Kids' names and chores are typed into the app, so none are in this public repo.
+In the web version and in its own Android app, **Chores** (`chores.apk`); the Sunnyloha Android and iOS app leave it out. A fifth tab for the kids' chores: daily, weekly and monthly chores that rotate one kid to the right each week (monthly: each month), chores pinned to one kid, one-tap swaps for a day, week or month, a joke and fun fact of the day, and a slide-out "what to wear" panel fed by the live forecast. It's all in `www/chores.js` and is saved on the device only (`lw.chores`). Kids' names and chores are typed into the app, so none are in this public repo.
 
 ## Web version
 
@@ -19,6 +19,8 @@ The Android app loads the app's screens from the web version (GitHub Pages), so 
 ## Install on Android
 
 Every push to `main` builds an APK. On your phone, open this repo's **Releases** page, open **Latest Android build**, and tap `local-weather.apk`. Android will ask you to allow installs from your browser the first time.
+
+The same page has `chores.apk`, a separate **Chores** app that opens straight to the Chores tab, with no other tabs. It's built from the same Android project as a second flavor (`android/app/src/chores`: its own app id `com.scotterotty.chores`, name and icon), so it installs next to Sunnyloha. It knows it's the Chores app because it adds `SunnylohaChores` to its user agent. Its chores are saved inside that app, separate from the web version's.
 
 ## Install on iPhone
 

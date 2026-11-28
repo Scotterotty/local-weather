@@ -326,7 +326,7 @@
   function addStyles() {
     const s = document.createElement("style");
     s.textContent = `
-.ch { display: grid; gap: 22px; min-width: 0; }
+.ch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
 .ch h2.label { margin: 0; }
 .ch-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ch-sub { color: var(--muted); font-size: .85rem; }

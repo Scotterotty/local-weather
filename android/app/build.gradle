@@ -16,6 +16,18 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Two apps from one project: Sunnyloha (the weather app) and Chores (the same web app opened straight to the
+    // Chores tab, with its own app id so both install side by side). Chores' config, name and icon are in src/chores.
+    flavorDimensions = ["app"]
+    productFlavors {
+        sunnyloha {
+            dimension "app"
+        }
+        chores {
+            dimension "app"
+            applicationId "com.scotterotty.chores"
+        }
+    }
     // Fixed debug key, committed on purpose, so each new APK installs as an update over the last one.
     signingConfigs {
         debug {

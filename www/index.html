@@ -1732,10 +1732,13 @@ applyLook();
 // ---------- tabs ----------
 // The tab lives in the address (#sky, #learn, #music) so the phone's back button goes back to the last tab.
 // The Android/iOS app leaves out the Chores tab (and its slide-out Weather panel); the web version keeps it.
+// The separate Chores Android app (it adds "SunnylohaChores" to its user agent) shows only Chores, with no tab bar.
 const NATIVE_APP = !!window.Capacitor?.isNativePlatform?.();
-const TABS = NATIVE_APP ? ["weather", "sky", "learn", "music"] : ["weather", "sky", "learn", "music", "chores"];
-if (NATIVE_APP) { document.querySelector('#tabs [data-tab="chores"]')?.remove(); $("choresRoot").remove(); }
-const currentTab = () => { const h = location.hash.slice(1); return TABS.includes(h) ? h : "weather"; };
+const CHORES_APP = NATIVE_APP && /\bSunnylohaChores\b/.test(navigator.userAgent);
+const TABS = CHORES_APP ? ["chores"] : NATIVE_APP ? ["weather", "sky", "learn", "music"] : ["weather", "sky", "learn", "music", "chores"];
+if (NATIVE_APP && !CHORES_APP) { document.querySelector('#tabs [data-tab="chores"]')?.remove(); $("choresRoot").remove(); }
+if (CHORES_APP) { $("tabs").style.display = "none"; document.body.style.paddingBottom = "env(safe-area-inset-bottom)"; document.title = "Chores"; }
+const currentTab = () => { const h = location.hash.slice(1); return TABS.includes(h) ? h : TABS[0]; };
 function setTab(tab, scroll = true) {
   $("app").dataset.tab = tab;
   // Chores has its own container, so weather refreshes never redraw it while someone is typing or ticking boxes.

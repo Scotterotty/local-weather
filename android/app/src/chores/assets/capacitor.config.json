@@ -1,0 +1,13 @@
+{
+	"appId": "com.scotterotty.chores",
+	"appName": "Chores",
+	"webDir": "www",
+	"android": {
+		"allowMixedContent": false,
+		"appendUserAgent": "SunnylohaChores"
+	},
+	"server": {
+		"url": "https://scotterotty.github.io/local-weather/",
+		"errorPath": "offline.html"
+	}
+}
