@@ -305,15 +305,26 @@
     if (g === "week") out.when = WHEN.some((w) => w[0] === (x && x.when)) ? x.when : "w";
     return out;
   }
+  // A job can stay with one person (job.pin) instead of rotating. Those jobs and people step out of the rotation, and
+  // everyone else moves through the remaining jobs in order. ring() lists the rotating jobs and people.
+  function ring(gr, N) {
+    const pinned = new Set(gr.jobs.filter((j) => isInt(j.pin) && j.pin >= 0 && j.pin < N).map((j) => j.pin));
+    const rotJobs = gr.jobs.map((j, i) => (isInt(j.pin) && j.pin >= 0 && j.pin < N) ? -1 : i).filter((i) => i >= 0);
+    const rotKids = Array.from({ length: N }, (_, k) => k).filter((k) => !pinned.has(k));
+    return { rotJobs, rotKids, L: Math.max(rotJobs.length, rotKids.length) };
+  }
   function fixBase(gr, N) {
-    const L = Math.max(gr.jobs.length, N), used = new Set();
-    const base = Array.from({ length: N }, (_, k) => { const v = gr.base[k]; if (!isInt(v) || v < 0 || v >= L || used.has(v)) return null; used.add(v); return v; });
-    gr.base = base.map((v) => { if (v !== null) return v; let p = 0; while (used.has(p)) p++; used.add(p); return p; });
+    const seen = new Set();
+    gr.jobs.forEach((j) => { if (!isInt(j.pin) || j.pin < 0 || j.pin >= N || seen.has(j.pin)) j.pin = null; else seen.add(j.pin); });
+    const { rotKids, L } = ring(gr, N), used = new Set(), base = Array(N).fill(0);
+    rotKids.forEach((k) => { const v = gr.base[k]; if (isInt(v) && v >= 0 && v < L && !used.has(v)) { used.add(v); base[k] = v; } else base[k] = null; });
+    rotKids.forEach((k) => { if (base[k] !== null) return; let p = 0; while (used.has(p)) p++; used.add(p); base[k] = p; });
+    gr.base = base;
   }
   function normGroup(gr, g, N, defJobs) {
     gr = gr && Array.isArray(gr.jobs) ? gr : { jobs: defJobs.map((items) => ({ items })) };
     const out = {
-      jobs: gr.jobs.slice(0, 12).map((j, ji) => ({ id: String((j && j.id) || newId() + ji), name: String((j && j.name) || "").slice(0, 30), items: (j && Array.isArray(j.items) ? j.items : []).slice(0, 30).map((x, i) => normItem(x, g, i)) })),
+      jobs: gr.jobs.slice(0, 12).map((j, ji) => ({ id: String((j && j.id) || newId() + ji), name: String((j && j.name) || "").slice(0, 30), pin: j && isInt(j.pin) ? j.pin : null, items: (j && Array.isArray(j.items) ? j.items : []).slice(0, 30).map((x, i) => normItem(x, g, i)) })),
       base: Array.isArray(gr.base) ? gr.base.slice() : [],
       p0: isInt(gr.p0) ? gr.p0 : period(g, new Date())
     };
@@ -359,20 +370,48 @@
 
   const n = () => cfg.kids.length;
   const okKid = (v) => isInt(v) && v >= 0 && v < n();
-  const ringLen = (g) => Math.max(cfg[g].jobs.length, n());
+  const ringOf = (g) => ring(cfg[g], n());
+  const ringLen = (g) => ringOf(g).L;
   const posOf = (g, k, date) => mod(cfg[g].base[k] + period(g, date) - cfg[g].p0, ringLen(g));
-  const jobHolder = (g, j, date) => cfg.kids.findIndex((_, k) => posOf(g, k, date) === j);
-  const jobOf = (g, k, date) => { const p = posOf(g, k, date); return p < cfg[g].jobs.length ? p : -1; };
-  const jobName = (g, j) => cfg[g].jobs[j].name || (g === "week" ? "Job " : g === "month" ? "Monthly job " : "Yearly job ") + (j + 1);
-  // Before adding or removing a person or a job, pin everyone's spot to this period so nobody jumps.
+  const isPinned = (g, j) => okKid(cfg[g].jobs[j].pin);
+  function jobHolder(g, j, date) {
+    if (isPinned(g, j)) return cfg[g].jobs[j].pin;
+    const rg = ringOf(g), idx = rg.rotJobs.indexOf(j), k = rg.rotKids.find((x) => posOf(g, x, date) === idx);
+    return k === undefined ? -1 : k;
+  }
+  function jobOf(g, k, date) {
+    const pj = cfg[g].jobs.findIndex((x) => x.pin === k);
+    if (pj >= 0) return pj;
+    const rg = ringOf(g), p = posOf(g, k, date);
+    return p < rg.rotJobs.length ? rg.rotJobs[p] : -1;
+  }
+  const jobName = (g, j) => cfg[g].jobs[j].name || (g === "week" ? "Job " : "Monthly job ") + (j + 1);
+  // Before adding or removing a person or a job, or changing which jobs stay put, pin everyone's spot to this period.
   function rebase(g) {
     const gr = cfg[g], p = period(g, new Date()), L = ringLen(g);
     gr.base = gr.base.map((b) => mod(b + p - gr.p0, L)); gr.p0 = p;
   }
-  // Put kid k on job j for the period of date. Whoever had it takes k's old spot, so it stays one name per job.
+  // Change the chart's shape without moving anyone: everyone keeps this period's job if it still exists and still rotates.
+  // mutate(keep) can change the jobs, people and pins; keep[k] is the job object person k should keep holding.
+  // Pass g = null to restructure every group at once (adding or removing a person); mutate then gets {week: keep, month: keep}.
+  function restructure(g, mutate) {
+    const now = new Date(), gs = g ? [g] : GROUPS.map((x) => x[0]), keeps = {};
+    gs.forEach((x) => { rebase(x); keeps[x] = cfg.kids.map((_, k) => { const j = jobOf(x, k, now); return j >= 0 ? cfg[x].jobs[j] : null; }); });
+    mutate(g ? keeps[g] : keeps);
+    const N = n();
+    gs.forEach((x) => {
+      const gr = cfg[x], keep = keeps[x];
+      gr.jobs.forEach((j) => { if (!(isInt(j.pin) && j.pin >= 0 && j.pin < N)) j.pin = null; });
+      const rg = ring(gr, N);
+      gr.base = cfg.kids.map((_, k) => { const ji = keep[k] ? gr.jobs.indexOf(keep[k]) : -1; return rg.rotJobs.indexOf(ji); });
+      fixBase(gr, N);
+    });
+  }
+  // Put kid k on rotating job j for the period of date. Whoever had it takes k's old spot, so it stays one name per job.
   function setHolder(g, j, k, date) {
-    const gr = cfg[g], p = period(g, date) - gr.p0, L = ringLen(g), cur = posOf(g, k, date), other = jobHolder(g, j, date);
-    gr.base[k] = mod(j - p, L);
+    const gr = cfg[g], p = period(g, date) - gr.p0, L = ringLen(g), idx = ringOf(g).rotJobs.indexOf(j), cur = posOf(g, k, date), other = jobHolder(g, j, date);
+    if (idx < 0) return;
+    gr.base[k] = mod(idx - p, L);
     if (other >= 0 && other !== k) gr.base[other] = mod(cur - p, L);
   }
   const perKey = (scope, date) => scope === "d" ? "d:" + ymd(date) : scope === "w" ? "w:" + ymd(monday(date)) : scope === "m" ? "m:" + monthKey(date) : "y:" + date.getFullYear();
@@ -516,6 +555,8 @@
 .ch-card li { margin: 3px 0; overflow-wrap: anywhere; }
 .ch-card p { margin: 0; }
 .ch-when { font-weight: 700; }
+.ch-stay { display: flex; gap: 8px; align-items: center; font-size: .85rem; font-weight: 600; min-height: 32px; }
+.ch-stay input { width: 20px; height: 20px; accent-color: var(--accent); }
 .ch-yearly { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
 .ch-yearly .ch-task { --kc-tint: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .ch-job { border: 1px solid var(--line); border-left: 5px solid var(--kc); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -668,7 +709,7 @@
     return cfg[g].jobs.map((job, j) => {
       const k = jobHolder(g, j, date), items = job.items.filter((x) => x.t).sort((a, b) => rank(g, a) - rank(g, b));
       return h("div", { class: "ch-card", style: "--kc:" + (k >= 0 ? KID_COLORS[k % 8] : "var(--line)") },
-        h("div", { class: "ch-cardhead" }, h("b", { style: k >= 0 ? kidInk(k) : "" }, k >= 0 ? cfg.kids[k] : "Nobody"), h("span", null, jobName(g, j))),
+        h("div", { class: "ch-cardhead" }, h("b", { style: k >= 0 ? kidInk(k) : "" }, k >= 0 ? cfg.kids[k] : "Nobody"), h("span", null, jobName(g, j) + (isPinned(g, j) ? " · every " + g : ""))),
         items.length ? h("ul", null, items.map((it) => {
           const who = itemHolder(g, j, it, date, true);
           return h("li", null, whenLabel(g, it) ? h("span", { class: "ch-when" }, whenLabel(g, it) + ": ") : null, it.t,
@@ -707,13 +748,13 @@
       const tasks = tasksFor(k, view), done = tasks.filter((x) => checks[x.key]).length, j = jobOf("week", k, view);
       return h("section", { class: "panel ch-kid" + (tasks.length && done === tasks.length ? " alldone" : ""), style: "--kc:" + KID_COLORS[k % 8] },
         h("h3", null, name, h("span", null, tasks.length ? (done === tasks.length ? "All done" : done + " of " + tasks.length) : "Nothing today")),
-        cfg.week.jobs.length ? h("div", { class: "ch-sub" }, j >= 0 ? jobName("week", j) + " this week" : "No weekly job this week") : null,
+        cfg.week.jobs.length ? h("div", { class: "ch-sub" }, j >= 0 ? jobName("week", j) + (isPinned("week", j) ? " every week" : " this week") : "No weekly job this week") : null,
         tasks.length ? tasks.flatMap((x) => taskRow(x, k)) : h("div", { class: "ch-task none" }, h("span"), h("div", null, h("div", { class: "txt" }, "Nothing today"))));
     }));
     const sec = (g, title) => cfg[g].jobs.length ? [h("h3", { class: "ch-charth" }, title), h("div", { class: "ch-chart" }, chartCards(g, view)), sitting(g, view)] : [];
     q("chChart").replaceChildren(
       ...[...sec("week", "This week"), ...sec("month", MONTHS[view.getMonth()])].filter(Boolean), ...yearlyList(view),
-      h("p", { class: "ch-foot" }, "Each week every name moves one job to the right, and the last job wraps back to the first. Monthly jobs move the same way each month. A parent can change who has a job in “Edit the chart”."));
+      h("p", { class: "ch-foot" }, "Each week every name moves one job to the right, and the last job wraps back to the first. Monthly jobs move the same way each month. Jobs marked “every week” stay with one person and are skipped. A parent can change who has a job in “Edit the chart”."));
     if (drawerOpen) renderWeather();
   }
 
@@ -730,20 +771,36 @@
       h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { job.items.splice(pos, 1); redraw(); } }, "×"));
   }
   function jobEditor(g, unit, j, now) {
-    const job = cfg[g].jobs[j], cur = jobHolder(g, j, now);
-    const who = h("select", { "aria-label": "Who has " + jobName(g, j) + " this " + unit,
-      onchange: (e) => { if (e.target.value !== "") { setHolder(g, j, Number(e.target.value), now); redraw(); } } },
+    const job = cfg[g].jobs[j], cur = jobHolder(g, j, now), pinned = isPinned(g, j);
+    const pinnedElsewhere = (k) => cfg[g].jobs.findIndex((x, i) => i !== j && x.pin === k);
+    const who = h("select", { "aria-label": "Who has " + jobName(g, j) + (pinned ? " every " : " this ") + unit,
+      onchange: (e) => {
+        if (e.target.value === "") return;
+        const k = Number(e.target.value);
+        if (pinned) restructure(g, (keep) => { const old = job.pin; job.pin = k; keep[old] = keep[k]; keep[k] = null; });
+        else setHolder(g, j, k, now);
+        redraw();
+      } },
       cur < 0 ? h("option", { value: "" }, "Nobody") : null,
-      cfg.kids.map((nm, k) => { const o = jobOf(g, k, now); return h("option", { value: String(k) }, nm + (k === cur ? "" : o >= 0 ? " (trade with " + jobName(g, o) + ")" : " (sitting out)")); }));
+      cfg.kids.map((nm, k) => {
+        const pe = pinnedElsewhere(k), o = jobOf(g, k, now);
+        if (pe >= 0) return h("option", { value: String(k), disabled: true }, nm + " (stays on " + jobName(g, pe) + ")");
+        return h("option", { value: String(k) }, nm + (k === cur ? "" : pinned ? "" : o >= 0 ? " (trade with " + jobName(g, o) + ")" : " (sitting out)"));
+      }));
     who.value = cur < 0 ? "" : String(cur);
+    const stay = h("label", { class: "ch-stay" },
+      h("input", { type: "checkbox", checked: pinned, disabled: cur < 0,
+        onchange: (e) => { const on = e.target.checked; restructure(g, () => { job.pin = on ? cur : null; }); redraw(); } }),
+      " Stays with " + (cur >= 0 ? cfg.kids[cur] : "them") + " every " + unit + " (doesn't rotate)");
     return h("div", { class: "ch-job", style: "--kc:" + (cur >= 0 ? KID_COLORS[cur % 8] : "var(--line)") },
       h("div", { class: "ch-edit" },
         h("label", { class: "slot", style: "flex:1 1 160px" }, "Job name", h("input", { type: "text", value: job.name, maxlength: "30", placeholder: jobName(g, j), onchange: (e) => { job.name = e.target.value.trim(); redraw(); } })),
-        h("label", { class: "slot", style: "flex:1 1 200px" }, "This " + unit, who)),
+        h("label", { class: "slot", style: "flex:1 1 200px" }, pinned ? "Every " + unit : "This " + unit, who)),
+      stay,
       h("div", { class: "ch-list" }, job.items.map((it, pos) => itemRow(g, job, it, pos))),
       h("div", { class: "ch-row" }, h("button", { class: "ch-btn", type: "button", onclick: () => { const id = newId(); job.items.push(g === "week" ? { id, t: "", when: "d" } : { id, t: "" }); lastAdded = id; redraw(); } }, "Add a chore"),
         h("button", { class: "ch-btn", type: "button",
-          onclick: () => { if (!confirm("Remove " + jobName(g, j) + " and its chores?")) return; rebase(g); cfg[g].jobs.splice(j, 1); cfg[g].base = cfg[g].base.map((b) => b > j ? b - 1 : b === j ? -1 : b); fixBase(cfg[g], n()); redraw(); } }, "Remove " + jobName(g, j))));
+          onclick: () => { if (!confirm("Remove " + jobName(g, j) + " and its chores?")) return; restructure(g, () => { cfg[g].jobs.splice(j, 1); }); redraw(); } }, "Remove " + jobName(g, j))));
   }
   function renderEditor() {
     const ed = q("chEd"), N = n(), now = new Date();
@@ -751,15 +808,15 @@
       h("div", { class: "grid" }, cfg.kids.map((nm, k) => h("label", { class: "slot" }, "Person " + (k + 1),
         h("input", { type: "text", value: nm, maxlength: "24", onchange: (e) => { cfg.kids[k] = e.target.value.trim() || "Kid " + (k + 1); redraw(); } })))),
       h("div", { class: "ch-row", style: "margin-top:8px" },
-        h("button", { class: "ch-btn", type: "button", disabled: N >= 8, onclick: () => { GROUPS.forEach(([g]) => { rebase(g); cfg[g].base.push(-1); }); cfg.kids.push("Kid " + (N + 1)); GROUPS.forEach(([g]) => fixBase(cfg[g], N + 1)); redraw(); } }, "Add a person"),
-        h("button", { class: "ch-btn", type: "button", disabled: N <= 2, onclick: () => { if (!confirm("Remove " + cfg.kids[N - 1] + "?")) return; GROUPS.forEach(([g]) => { rebase(g); cfg[g].base.pop(); }); cfg.kids.pop(); GROUPS.forEach(([g]) => fixBase(cfg[g], N - 1)); redraw(); } }, "Remove " + cfg.kids[N - 1])));
+        h("button", { class: "ch-btn", type: "button", disabled: N >= 8, onclick: () => { restructure(null, () => { cfg.kids.push("Kid " + (N + 1)); }); redraw(); } }, "Add a person"),
+        h("button", { class: "ch-btn", type: "button", disabled: N <= 2, onclick: () => { if (!confirm("Remove " + cfg.kids[N - 1] + "?")) return; restructure(null, () => { cfg.kids.pop(); }); redraw(); } }, "Remove " + cfg.kids[N - 1])));
     const groups = GROUPS.map(([g, title, unit]) =>
       h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:2px" }, title),
-        h("p", { style: "margin-bottom:8px" }, "Each " + unit + " every name moves one job to the right. Pick who has each job this " + unit + " and the rest follows; picking someone trades places with whoever had it." +
+        h("p", { style: "margin-bottom:8px" }, "Each " + unit + " every name moves one job to the right. Pick who has each job this " + unit + " and the rest follows; picking someone trades places with whoever had it. Tick “Stays with” to keep a job with one person: that job and that person are skipped when the names move." +
           (g === "week" ? " A chore can be every day, on one day of the week, or once that week." : "")),
         h("div", { class: "ch-list" }, cfg[g].jobs.map((_, j) => jobEditor(g, unit, j, now))),
         h("div", { class: "ch-row", style: "margin-top:8px" },
-          h("button", { class: "ch-btn", type: "button", disabled: cfg[g].jobs.length >= 12, onclick: () => { rebase(g); const id = newId(); cfg[g].jobs.push({ id: newId(), name: "", items: [g === "week" ? { id, t: "", when: "d" } : { id, t: "" }] }); fixBase(cfg[g], n()); lastAdded = id; redraw(); } }, "Add a " + unit + "ly job"))));
+          h("button", { class: "ch-btn", type: "button", disabled: cfg[g].jobs.length >= 12, onclick: () => { const id = newId(); restructure(g, () => { cfg[g].jobs.push({ id: newId(), name: "", pin: null, items: [g === "week" ? { id, t: "", when: "d" } : { id, t: "" }] }); }); lastAdded = id; redraw(); } }, "Add a " + unit + "ly job"))));
     const yearly = h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:2px" }, "Yearly chores"),
       h("p", { style: "margin-bottom:8px" }, "Things to get done sometime during the year. They aren't assigned to anyone: tick them off on the chart as they get done, and the list starts fresh each January."),
       h("div", { class: "ch-list" }, cfg.yearly.map((it, pos) => h("div", { class: "ch-edit" },
