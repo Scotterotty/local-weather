@@ -372,7 +372,26 @@
   }
   const saved = store.get(KEY);
   let cfg = normalize(saved && saved.cfg), checks = (saved && saved.checks) || {}, ovr = (saved && saved.cfg && saved.cfg.v === 2 && saved.ovr) || {};
-  const save = () => store.set(KEY, { cfg, checks, ovr });
+  const save = () => { store.set(KEY, { cfg, checks, ovr }); shareWithWidget(); };
+  // In the Android Chores app, hand the next two weeks of chores to the home-screen widget (it can't run this page's code).
+  // Saved through Capacitor Preferences as lw.choresWidget right after each save (a microtask, so it runs once the whole
+  // script has loaded); the app redraws the widget when it goes to the background.
+  let widgetTimer = null;
+  function shareWithWidget() {
+    const prefs = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences : null;
+    if (!prefs) return;
+    if (widgetTimer) return;               // already queued for this turn
+    widgetTimer = Promise.resolve().then(() => {
+      widgetTimer = null;
+      const days = {}, start = noon(new Date());
+      for (let i = 0; i < 14; i++) {
+        const d = addDays(start, i);
+        days[ymd(d)] = cfg.kids.map((_, k) => tasksFor(k, d).map((x) => ({ t: x.it.t, tag: x.tag, done: !!checks[x.key] })));
+      }
+      const data = { v: 1, saved: Date.now(), kids: cfg.kids.map((nm, k) => ({ n: nm, c: KID_COLORS[k % 8] })), days };
+      prefs.set({ key: "lw.choresWidget", value: JSON.stringify(data) }).catch(() => {});
+    });
+  }
   save();           // keeps this week's line-up from moving on the next visit, and stores a migrated chart
 
   const n = () => cfg.kids.length;
@@ -459,6 +478,15 @@
     unlockedUntil = 0; swap = null;
     const d = document.getElementById("chEditor"); if (d) d.open = false;
     if (built) renderBoard();
+  }
+  function saveAndLock() {
+    const a = document.activeElement;
+    if (a && a.closest && a.closest("#chEd") && a.blur) a.blur();     // fires the field's change handler, which saves
+    save();
+    clearTimeout(lockTimer); relock();
+    const c = document.getElementById("chChart"), note = document.getElementById("chSaved");
+    if (note) { note.hidden = false; clearTimeout(saveAndLock.t); saveAndLock.t = setTimeout(() => { note.hidden = true; }, 4000); }
+    if (c) c.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function unlock() {
     unlockedUntil = Date.now() + UNLOCK_MS;
@@ -562,6 +590,10 @@
 .ch-card li { margin: 3px 0; overflow-wrap: anywhere; }
 .ch-card p { margin: 0; }
 .ch-when { font-weight: 700; }
+.ch-done { align-items: center; padding-top: 6px; }
+.ch-done.top { padding-top: 0; }
+.ch-saved { margin: 6px 0 0; font-weight: 700; color: var(--accent); }
+.ch-saved[hidden] { display: none; }
 .ch-share { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
 .ch-code { font: 500 .8rem ui-monospace, monospace; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); resize: vertical; word-break: break-all; }
 .ch-code[hidden] { display: none; }
@@ -635,6 +667,7 @@
         h("div", { class: "ch-kids", id: "chKids" }),
         h("section", { class: "panel" },
           h("h2", { class: "label" }, "The chart"),
+          h("p", { class: "ch-saved", id: "chSaved", role: "status", hidden: true }, "Saved and locked."),
           h("div", { id: "chChart" })),
         h("details", { class: "panel ch-det", id: "chEditor" }, h("summary", null, "Edit the chart: names, jobs, chores and who has what"), h("div", { class: "ch-ed", id: "chEd" })),
         h("p", { class: "ch-foot" }, "Chores are saved on this device only. On an iPad, set them up from the Home Screen icon, since Safari and the icon keep separate storage.")),
@@ -884,7 +917,13 @@
         h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { cfg.yearly.splice(pos, 1); redraw(); } }, "×")))),
       h("div", { class: "ch-row", style: "margin-top:8px" },
         h("button", { class: "ch-btn", type: "button", disabled: cfg.yearly.length >= 40, onclick: () => { const id = newId(); cfg.yearly.push({ id, t: "" }); lastAdded = id; redraw(); } }, "Add a yearly chore")));
-    ed.replaceChildren(kidsRow, ...groups, yearly, shareBox());
+    // Every change saves as soon as you leave a field; this button just makes it feel finished: it saves whatever field
+    // is still being typed in, closes the editor, locks it again and shows the chart.
+    const doneBtn = (top) => h("div", { class: "ch-row ch-done" + (top ? " top" : "") },
+      // pointerdown, not just click: leaving a text field redraws the editor, which would swallow the click.
+      h("button", { class: "ch-btn pri", type: "button", onpointerdown: (e) => { e.preventDefault(); saveAndLock(); }, onclick: saveAndLock }, "Save and lock"),
+      h("span", { class: "ch-sub" }, "Changes save as you go."));
+    ed.replaceChildren(doneBtn(true), kidsRow, ...groups, yearly, shareBox(), doneBtn(false));
     if (lastAdded) { const el = ed.querySelector('input[data-id="' + lastAdded + '"]'); if (el) el.focus(); lastAdded = null; }
   }
 
