@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Chores app is the same web app opened straight to Chores, so it has no Sunnyloha weather widget. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <receiver android:name=".WeatherWidget" tools:node="remove" />
+        <receiver android:name=".WidgetRefreshReceiver" tools:node="remove" />
+    </application>
+</manifest>

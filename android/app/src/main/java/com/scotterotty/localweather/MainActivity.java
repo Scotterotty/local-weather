@@ -19,6 +19,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
+        // The Chores app (same code, its own app id) has no widget or Weather DJ.
+        if (!"com.scotterotty.localweather".equals(getPackageName())) return;
         // The app may have just found a new location or changed units; bring the widget up to date.
         WidgetUpdateWorker.refreshNow(this);
         // Weather DJ may have been turned on or off.
