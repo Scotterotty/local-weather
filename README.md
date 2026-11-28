@@ -6,7 +6,7 @@ The app is one web page (`www/index.html`) wrapped as a native iOS and Android a
 
 ## Chores tab
 
-In the web version and in its own Android app, **Chores** (`chores.apk`); the Sunnyloha Android and iOS app leave it out. A fifth tab for the kids' chores, laid out like a paper chore chart: jobs (columns on the chart), each a set of chores done every day, on one day of the week, or once that week. Every week each name moves one job to the right (monthly and yearly jobs move each month and year), and a parent can pick who has a job right now. Also one-tap swaps for a day, week, month or year, a joke and fun fact of the day, and a slide-out "what to wear" panel fed by the live forecast. It's all in `www/chores.js` and is saved on the device only (`lw.chores`). Kids' names and chores are typed into the app, so none are in this public repo.
+In the web version and in its own Android app, **Chores** (`chores.apk`); the Sunnyloha Android and iOS app leave it out. A fifth tab for the kids' chores, laid out like a paper chore chart: jobs (columns on the chart), each a set of chores done every day, on one day of the week, or once that week. Every week each name moves one job to the right (monthly and yearly jobs move each month and year), and a parent can pick who has a job right now. Also one-tap swaps for a day, week, month or year, a joke, riddle and fun fact of the day, and a slide-out "what to wear" panel fed by the live forecast. It's all in `www/chores.js` and is saved on the device only (`lw.chores`). Kids' names and chores are typed into the app, so none are in this public repo.
 
 ## Web version
 

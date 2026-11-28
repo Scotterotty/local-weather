@@ -193,6 +193,79 @@
     "Venus spins backward compared with most of the other planets."
   ];
 
+  // One riddle a day for ages about 4 to 15: the list mixes easy ones for little kids with trickier ones for older kids.
+  const RIDDLES = [
+    ["What has to be broken before you can use it?", "An egg."],
+    ["What has hands and a face but can't smile?", "A clock."],
+    ["What gets wetter the more it dries?", "A towel."],
+    ["What has legs but can't walk?", "A table."],
+    ["I'm tall when I'm young and short when I'm old. What am I?", "A candle."],
+    ["What has a neck but no head?", "A bottle."],
+    ["What goes up but never comes down?", "Your age."],
+    ["What has one eye but can't see?", "A needle."],
+    ["What can you catch but not throw?", "A cold."],
+    ["What has teeth but can't bite?", "A comb."],
+    ["What is full of holes but still holds water?", "A sponge."],
+    ["The more you take, the more you leave behind. What are they?", "Footsteps."],
+    ["What month of the year has 28 days?", "All of them."],
+    ["What can travel around the world while staying in a corner?", "A stamp."],
+    ["What has a thumb and four fingers but isn't alive?", "A glove."],
+    ["What belongs to you, but other people use it more than you do?", "Your name."],
+    ["What has many keys but can't open a single lock?", "A piano."],
+    ["What runs but never walks, and has a mouth but never talks?", "A river."],
+    ["What can you hold in your right hand but never in your left hand?", "Your left hand."],
+    ["What has a head and a tail but no body?", "A coin."],
+    ["What is black when it's clean and white when it's dirty?", "A chalkboard."],
+    ["What goes up when rain comes down?", "An umbrella."],
+    ["What has words but never speaks?", "A book."],
+    ["What do you call a bear with no ears?", "A 'b'."],
+    ["What has four wheels and flies?", "A garbage truck."],
+    ["If you have me, you want to share me. If you share me, you don't have me. What am I?", "A secret."],
+    ["What can fill a room but takes up no space?", "Light."],
+    ["What has an eye but can't see, and is the calmest part of a storm?", "A hurricane (its eye)."],
+    ["What kind of room has no doors or windows?", "A mushroom."],
+    ["What is always in front of you but can't be seen?", "The future."],
+    ["Where does today come before yesterday?", "In the dictionary."],
+    ["What has bark but no bite?", "A tree."],
+    ["What can you break without touching it?", "A promise."],
+    ["What is so fragile that saying its name breaks it?", "Silence."],
+    ["What gets bigger the more you take away from it?", "A hole."],
+    ["What building has the most stories?", "A library."],
+    ["What starts with T, ends with T, and has T in it?", "A teapot."],
+    ["What can you hear but not see or touch, even though you control it?", "Your voice."],
+    ["I have cities but no houses, forests but no trees, and water but no fish. What am I?", "A map."],
+    ["What has to be given before it can be kept?", "Your word (a promise)."],
+    ["A rooster lays an egg on top of a barn roof. Which way does it roll?", "It doesn't. Roosters don't lay eggs."],
+    ["What do you call a fish with no eyes?", "A fsh."],
+    ["What can you serve but never eat?", "A tennis ball."],
+    ["What has lots of eyes but can't see?", "A potato."],
+    ["What is yellow, long and sweet, and monkeys love it?", "A banana."],
+    ["I have stripes and I say 'roar'. What am I?", "A tiger."],
+    ["I go 'moo' and give you milk. What am I?", "A cow."],
+    ["What is white, falls from the sky in winter, and makes a good snowman?", "Snow."],
+    ["What has wings, can fly, and says 'tweet'?", "A bird."],
+    ["What do you wear on your feet before you put on your shoes?", "Socks."],
+    ["What has four legs in the morning, two at noon, and three in the evening?", "A person: crawling as a baby, walking, then using a cane when old."],
+    ["Mary's father has five daughters: Nana, Nene, Nini, Nono. What is the fifth daughter's name?", "Mary."],
+    ["How many times can you subtract 10 from 100?", "Once. After that, you're subtracting from 90."],
+    ["A man pushes his car to a hotel and tells the owner he's bankrupt. What's going on?", "He's playing Monopoly."],
+    ["What 5-letter word becomes shorter when you add two letters to it?", "Short (shorter)."],
+    ["What has 13 hearts but no other organs?", "A deck of cards."],
+    ["What invention lets you look right through a wall?", "A window."],
+    ["Forward I am heavy, but backward I am not. What am I?", "Ton (backward: not)."],
+    ["What word is spelled wrong in every dictionary?", "Wrong."],
+    ["I'm light as a feather, but the strongest person can't hold me for five minutes. What am I?", "Your breath."],
+    ["Two fathers and two sons go fishing. They catch three fish, and each gets one. How?", "They are a grandfather, father and son."],
+    ["What comes once in a minute, twice in a moment, but never in a thousand years?", "The letter M."],
+    ["If two's company and three's a crowd, what are four and five?", "Nine."],
+    ["What can you keep after giving it to someone?", "Your word."],
+    ["What goes through towns and over hills but never moves?", "A road."],
+    ["What has a ring but no finger?", "A telephone."],
+    ["What has cities, mountains and rivers, and fits in your pocket?", "A map (or a phone)."],
+    ["What number do you get when you multiply all the numbers on a phone keypad?", "Zero."],
+    ["A girl has as many brothers as sisters, but each brother has only half as many brothers as sisters. How many brothers and sisters are there?", "Four sisters and three brothers."]
+  ];
+
   // ---------- small helpers ----------
   const mod = (a, n) => ((a % n) + n) % n;
   const pad = (n) => String(n).padStart(2, "0");
@@ -372,7 +445,7 @@
   }
 
   // ---------- screen ----------
-  let built = false, view = noon(new Date()), followToday = true, swap = null, punchOpen = "", lastAdded = null, drawerOpen = false;
+  let built = false, view = noon(new Date()), followToday = true, swap = null, punchOpen = "", riddleOpen = "", lastAdded = null, drawerOpen = false;
   const root = () => document.getElementById("choresRoot");
   const q = (id) => document.getElementById(id);
 
@@ -394,13 +467,14 @@
 .ch-day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .ch-day[aria-pressed="true"] small { color: var(--bg); opacity: .85; }
 .ch-day.today:not([aria-pressed="true"]) { border-color: var(--accent); }
-.ch-daily { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.ch-daily { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .ch-daily[hidden] { display: none; }
 .ch-daily p { margin: 0; font-size: 1.05rem; }
 .ch-daily .pl { margin-top: 8px; font-weight: 700; }
 .ch-daily .label { margin-bottom: 4px; }
 .ch-daily button { min-height: 44px; border-radius: 22px; padding: 0 16px; font-weight: 700; margin-top: 8px; color: var(--accent); border-color: var(--accent); background: transparent; }
-@media (max-width: 600px) { .ch-daily { grid-template-columns: minmax(0, 1fr); } .ch-day small { display: none; } }
+@media (max-width: 760px) { .ch-daily { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .ch-day small { display: none; } }
 .ch-kids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 @media (max-width: 600px) { .ch-kids { grid-template-columns: minmax(0, 1fr); } }
 .ch-kid { background: var(--surface); --kc-ink: color-mix(in srgb, var(--kc) 50%, var(--fg)); --kc-tint: color-mix(in srgb, var(--kc) 20%, var(--surface));
@@ -498,7 +572,7 @@
               h("button", { class: "ch-btn", id: "chNext", type: "button", "aria-label": "Next week" }, "Week →"),
               h("button", { class: "ch-btn pri", id: "chToday", type: "button" }, "Today"),
               h("button", { class: "ch-btn", id: "chLook", type: "button" }, "Look")))),
-        h("section", { class: "panel ch-daily", id: "chDaily", "aria-label": "Joke and fun fact of the day" }),
+        h("section", { class: "panel ch-daily", id: "chDaily", "aria-label": "Joke, riddle and fun fact of the day" }),
         h("div", { class: "ch-days", id: "chDays", role: "group", "aria-label": "Day of the week" }),
         h("div", { class: "ch-kids", id: "chKids" }),
         h("section", { class: "panel" },
@@ -529,13 +603,15 @@
 
   // ---------- joke and fun fact ----------
   function renderDaily() {
-    const day = dayNum(new Date(Date.now() - 6 * 36e5));      // the pair changes at 6 AM
-    const [setup, punch] = JOKES[day % JOKES.length], fact = FACTS[(day + 17) % FACTS.length];
-    const pk = day + "|" + setup, open = punchOpen === pk;
+    const day = dayNum(new Date(Date.now() - 6 * 36e5));      // they change at 6 AM
+    const [setup, punch] = JOKES[day % JOKES.length], fact = FACTS[(day + 17) % FACTS.length], [rq, ra] = RIDDLES[(day + 31) % RIDDLES.length];
+    const pk = day + "|" + setup, open = punchOpen === pk, rk = day + "|" + rq, ropen = riddleOpen === rk;
     const box = q("chDaily");
     box.replaceChildren(
       h("div", null, h("h2", { class: "label" }, "Joke of the day"), h("p", null, setup),
         open ? h("p", { class: "pl" }, punch) : h("button", { type: "button", onclick: () => { punchOpen = pk; renderDaily(); } }, "Show the punchline")),
+      h("div", null, h("h2", { class: "label" }, "Riddle of the day"), h("p", null, rq),
+        ropen ? h("p", { class: "pl" }, ra) : h("button", { type: "button", onclick: () => { riddleOpen = rk; renderDaily(); } }, "Show the answer")),
       h("div", null, h("h2", { class: "label" }, "Fun fact"), h("p", null, fact)));
   }
 
