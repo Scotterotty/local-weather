@@ -1,6 +1,6 @@
 "use strict";
 // Chores: a chore chart of jobs (each a set of daily, one-day and weekly chores) where every name moves one job to the right
-// each week (monthly and yearly jobs each month and year), with swaps, a joke and fun fact of the day, and a slide-out
+// each week (monthly jobs each month), a shared list of yearly chores, with swaps, a joke, riddle and fun fact of the day, and a slide-out
 // "what to wear" panel fed by the live forecast. Everything is saved on this device only (lw.chores).
 // Globals it reads from index.html: $, store, lastData, t, cToF. It adds window.showChores and window.refreshChoresWeather.
 // Wrapped in an IIFE because top-level const names collide across classic scripts.
@@ -12,8 +12,9 @@
   const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-  // Weekly, monthly and yearly jobs. Names move one job to the right each week, month or year.
-  const GROUPS = [["week", "Weekly jobs", "week"], ["month", "Monthly jobs", "month"], ["year", "Yearly jobs", "year"]];
+  // Weekly and monthly jobs. Names move one job to the right each week or month.
+  // Yearly chores are different: one shared list, not assigned to anyone, ticked off once each sometime that year.
+  const GROUPS = [["week", "Weekly jobs", "week"], ["month", "Monthly jobs", "month"]];
   // When a chore in a weekly job is due: every day, one day of the week (0 = Monday), or any time that week.
   const WHEN = [["d", "Every day"], ...DAYS.map((d, i) => [String(i), d + "s"]), ["w", "Once that week"]];
 
@@ -28,7 +29,7 @@
       [item("Empty the dishwasher", "d"), item("Clear the dinner table", "d"), item("Change your sheets", "1"), item("Wash the windows", "w")]
     ],
     month: [[item("Oil the dining table")], [item("Dust the shelves")]],
-    year: [[item("Clean the window screens")]]
+    yearly: [item("Clean the window screens"), item("Wash the windows"), item("Clean the fan blades"), item("Clean cobwebs off the ceilings"), item("Scrub the walls")]
   };
 
   // One joke and one fun fact a day, picked by date (the day turns over at 6 AM). They repeat after a couple of months.
@@ -193,6 +194,79 @@
     "Venus spins backward compared with most of the other planets."
   ];
 
+  // One riddle a day for ages about 4 to 15: the list mixes easy ones for little kids with trickier ones for older kids.
+  const RIDDLES = [
+    ["What has to be broken before you can use it?", "An egg."],
+    ["What has hands and a face but can't smile?", "A clock."],
+    ["What gets wetter the more it dries?", "A towel."],
+    ["What has legs but can't walk?", "A table."],
+    ["I'm tall when I'm young and short when I'm old. What am I?", "A candle."],
+    ["What has a neck but no head?", "A bottle."],
+    ["What goes up but never comes down?", "Your age."],
+    ["What has one eye but can't see?", "A needle."],
+    ["What can you catch but not throw?", "A cold."],
+    ["What has teeth but can't bite?", "A comb."],
+    ["What is full of holes but still holds water?", "A sponge."],
+    ["The more you take, the more you leave behind. What are they?", "Footsteps."],
+    ["What month of the year has 28 days?", "All of them."],
+    ["What can travel around the world while staying in a corner?", "A stamp."],
+    ["What has a thumb and four fingers but isn't alive?", "A glove."],
+    ["What belongs to you, but other people use it more than you do?", "Your name."],
+    ["What has many keys but can't open a single lock?", "A piano."],
+    ["What runs but never walks, and has a mouth but never talks?", "A river."],
+    ["What can you hold in your right hand but never in your left hand?", "Your left hand."],
+    ["What has a head and a tail but no body?", "A coin."],
+    ["What is black when it's clean and white when it's dirty?", "A chalkboard."],
+    ["What goes up when rain comes down?", "An umbrella."],
+    ["What has words but never speaks?", "A book."],
+    ["What do you call a bear with no ears?", "A 'b'."],
+    ["What has four wheels and flies?", "A garbage truck."],
+    ["If you have me, you want to share me. If you share me, you don't have me. What am I?", "A secret."],
+    ["What can fill a room but takes up no space?", "Light."],
+    ["What has an eye but can't see, and is the calmest part of a storm?", "A hurricane (its eye)."],
+    ["What kind of room has no doors or windows?", "A mushroom."],
+    ["What is always in front of you but can't be seen?", "The future."],
+    ["Where does today come before yesterday?", "In the dictionary."],
+    ["What has bark but no bite?", "A tree."],
+    ["What can you break without touching it?", "A promise."],
+    ["What is so fragile that saying its name breaks it?", "Silence."],
+    ["What gets bigger the more you take away from it?", "A hole."],
+    ["What building has the most stories?", "A library."],
+    ["What starts with T, ends with T, and has T in it?", "A teapot."],
+    ["What can you hear but not see or touch, even though you control it?", "Your voice."],
+    ["I have cities but no houses, forests but no trees, and water but no fish. What am I?", "A map."],
+    ["What has to be given before it can be kept?", "Your word (a promise)."],
+    ["A rooster lays an egg on top of a barn roof. Which way does it roll?", "It doesn't. Roosters don't lay eggs."],
+    ["What do you call a fish with no eyes?", "A fsh."],
+    ["What can you serve but never eat?", "A tennis ball."],
+    ["What has lots of eyes but can't see?", "A potato."],
+    ["What is yellow, long and sweet, and monkeys love it?", "A banana."],
+    ["I have stripes and I say 'roar'. What am I?", "A tiger."],
+    ["I go 'moo' and give you milk. What am I?", "A cow."],
+    ["What is white, falls from the sky in winter, and makes a good snowman?", "Snow."],
+    ["What has wings, can fly, and says 'tweet'?", "A bird."],
+    ["What do you wear on your feet before you put on your shoes?", "Socks."],
+    ["What has four legs in the morning, two at noon, and three in the evening?", "A person: crawling as a baby, walking, then using a cane when old."],
+    ["Mary's father has five daughters: Nana, Nene, Nini, Nono. What is the fifth daughter's name?", "Mary."],
+    ["How many times can you subtract 10 from 100?", "Once. After that, you're subtracting from 90."],
+    ["A man pushes his car to a hotel and tells the owner he's bankrupt. What's going on?", "He's playing Monopoly."],
+    ["What 5-letter word becomes shorter when you add two letters to it?", "Short (shorter)."],
+    ["What has 13 hearts but no other organs?", "A deck of cards."],
+    ["What invention lets you look right through a wall?", "A window."],
+    ["Forward I am heavy, but backward I am not. What am I?", "Ton (backward: not)."],
+    ["What word is spelled wrong in every dictionary?", "Wrong."],
+    ["I'm light as a feather, but the strongest person can't hold me for five minutes. What am I?", "Your breath."],
+    ["Two fathers and two sons go fishing. They catch three fish, and each gets one. How?", "They are a grandfather, father and son."],
+    ["What comes once in a minute, twice in a moment, but never in a thousand years?", "The letter M."],
+    ["If two's company and three's a crowd, what are four and five?", "Nine."],
+    ["What can you keep after giving it to someone?", "Your word."],
+    ["What goes through towns and over hills but never moves?", "A road."],
+    ["What has a ring but no finger?", "A telephone."],
+    ["What has cities, mountains and rivers, and fits in your pocket?", "A map (or a phone)."],
+    ["What number do you get when you multiply all the numbers on a phone keypad?", "Zero."],
+    ["A girl has as many brothers as sisters, but each brother has only half as many brothers as sisters. How many brothers and sisters are there?", "Four sisters and three brothers."]
+  ];
+
   // ---------- small helpers ----------
   const mod = (a, n) => ((a % n) + n) % n;
   const pad = (n) => String(n).padStart(2, "0");
@@ -231,15 +305,26 @@
     if (g === "week") out.when = WHEN.some((w) => w[0] === (x && x.when)) ? x.when : "w";
     return out;
   }
+  // A job can stay with one person (job.pin) instead of rotating. Those jobs and people step out of the rotation, and
+  // everyone else moves through the remaining jobs in order. ring() lists the rotating jobs and people.
+  function ring(gr, N) {
+    const pinned = new Set(gr.jobs.filter((j) => isInt(j.pin) && j.pin >= 0 && j.pin < N).map((j) => j.pin));
+    const rotJobs = gr.jobs.map((j, i) => (isInt(j.pin) && j.pin >= 0 && j.pin < N) ? -1 : i).filter((i) => i >= 0);
+    const rotKids = Array.from({ length: N }, (_, k) => k).filter((k) => !pinned.has(k));
+    return { rotJobs, rotKids, L: Math.max(rotJobs.length, rotKids.length) };
+  }
   function fixBase(gr, N) {
-    const L = Math.max(gr.jobs.length, N), used = new Set();
-    const base = Array.from({ length: N }, (_, k) => { const v = gr.base[k]; if (!isInt(v) || v < 0 || v >= L || used.has(v)) return null; used.add(v); return v; });
-    gr.base = base.map((v) => { if (v !== null) return v; let p = 0; while (used.has(p)) p++; used.add(p); return p; });
+    const seen = new Set();
+    gr.jobs.forEach((j) => { if (!isInt(j.pin) || j.pin < 0 || j.pin >= N || seen.has(j.pin)) j.pin = null; else seen.add(j.pin); });
+    const { rotKids, L } = ring(gr, N), used = new Set(), base = Array(N).fill(0);
+    rotKids.forEach((k) => { const v = gr.base[k]; if (isInt(v) && v >= 0 && v < L && !used.has(v)) { used.add(v); base[k] = v; } else base[k] = null; });
+    rotKids.forEach((k) => { if (base[k] !== null) return; let p = 0; while (used.has(p)) p++; used.add(p); base[k] = p; });
+    gr.base = base;
   }
   function normGroup(gr, g, N, defJobs) {
     gr = gr && Array.isArray(gr.jobs) ? gr : { jobs: defJobs.map((items) => ({ items })) };
     const out = {
-      jobs: gr.jobs.slice(0, 12).map((j, ji) => ({ id: String((j && j.id) || newId() + ji), name: String((j && j.name) || "").slice(0, 30), items: (j && Array.isArray(j.items) ? j.items : []).slice(0, 30).map((x, i) => normItem(x, g, i)) })),
+      jobs: gr.jobs.slice(0, 12).map((j, ji) => ({ id: String((j && j.id) || newId() + ji), name: String((j && j.name) || "").slice(0, 30), pin: j && isInt(j.pin) ? j.pin : null, items: (j && Array.isArray(j.items) ? j.items : []).slice(0, 30).map((x, i) => normItem(x, g, i)) })),
       base: Array.isArray(gr.base) ? gr.base.slice() : [],
       p0: isInt(gr.p0) ? gr.p0 : period(g, new Date())
     };
@@ -265,7 +350,7 @@
     // Drop empty jobs, and seat each kid at the job that holds their chores (kids with none sit out until the names move).
     const seat = (jobs) => { const kept = jobs.map((j, k) => j.items.length ? k : -1).filter((k) => k >= 0); return { jobs: kept.map((k) => jobs[k]), base: jobs.map((_, k) => kept.indexOf(k)) }; };
     const w = seat(week), m = seat(month);
-    return { v: 2, kids: c.kids, week: { jobs: w.jobs, base: w.base, p0: period("week", now) }, month: { jobs: m.jobs, base: m.base, p0: period("month", now) }, year: { jobs: [], base: [], p0: period("year", now) } };
+    return { v: 2, kids: c.kids, week: { jobs: w.jobs, base: w.base, p0: period("week", now) }, month: { jobs: m.jobs, base: m.base, p0: period("month", now) }, yearly: [] };
   }
   function normalize(c) {
     c = c || {};
@@ -273,6 +358,16 @@
     if (c.kids && c.v !== 2) c = migrate(Object.assign({}, c, { kids }));
     const out = { v: 2, kids };
     GROUPS.forEach(([g]) => { out[g] = normGroup(c[g], g, kids.length, DEF[g]); });
+    // Earlier versions kept yearly chores as jobs that rotated; now they're one list nobody is assigned to.
+    const yearly = Array.isArray(c.yearly) ? c.yearly : c.year && Array.isArray(c.year.jobs) ? c.year.jobs.flatMap((j) => (j && j.items) || []) : DEF.yearly;
+    out.yearly = yearly.slice(0, 40).map((x, i) => normItem(x, "year", i));
+    // Every chore needs its own id: checkmarks and swaps are saved by id. Charts converted from the first version could
+    // reuse one (each old list numbered its chores from s0), so two chores in a job ticked together. Give repeats a new id.
+    const seen = new Set();
+    [...GROUPS.flatMap(([g]) => out[g].jobs.flatMap((j) => j.items)), ...out.yearly].forEach((it) => {
+      while (seen.has(it.id)) it.id = newId();
+      seen.add(it.id);
+    });
     return out;
   }
   const saved = store.get(KEY);
@@ -282,24 +377,52 @@
 
   const n = () => cfg.kids.length;
   const okKid = (v) => isInt(v) && v >= 0 && v < n();
-  const ringLen = (g) => Math.max(cfg[g].jobs.length, n());
+  const ringOf = (g) => ring(cfg[g], n());
+  const ringLen = (g) => ringOf(g).L;
   const posOf = (g, k, date) => mod(cfg[g].base[k] + period(g, date) - cfg[g].p0, ringLen(g));
-  const jobHolder = (g, j, date) => cfg.kids.findIndex((_, k) => posOf(g, k, date) === j);
-  const jobOf = (g, k, date) => { const p = posOf(g, k, date); return p < cfg[g].jobs.length ? p : -1; };
-  const jobName = (g, j) => cfg[g].jobs[j].name || (g === "week" ? "Job " : g === "month" ? "Monthly job " : "Yearly job ") + (j + 1);
-  // Before adding or removing a person or a job, pin everyone's spot to this period so nobody jumps.
+  const isPinned = (g, j) => okKid(cfg[g].jobs[j].pin);
+  function jobHolder(g, j, date) {
+    if (isPinned(g, j)) return cfg[g].jobs[j].pin;
+    const rg = ringOf(g), idx = rg.rotJobs.indexOf(j), k = rg.rotKids.find((x) => posOf(g, x, date) === idx);
+    return k === undefined ? -1 : k;
+  }
+  function jobOf(g, k, date) {
+    const pj = cfg[g].jobs.findIndex((x) => x.pin === k);
+    if (pj >= 0) return pj;
+    const rg = ringOf(g), p = posOf(g, k, date);
+    return p < rg.rotJobs.length ? rg.rotJobs[p] : -1;
+  }
+  const jobName = (g, j) => cfg[g].jobs[j].name || (g === "week" ? "Job " : "Monthly job ") + (j + 1);
+  // Before adding or removing a person or a job, or changing which jobs stay put, pin everyone's spot to this period.
   function rebase(g) {
     const gr = cfg[g], p = period(g, new Date()), L = ringLen(g);
     gr.base = gr.base.map((b) => mod(b + p - gr.p0, L)); gr.p0 = p;
   }
-  // Put kid k on job j for the period of date. Whoever had it takes k's old spot, so it stays one name per job.
+  // Change the chart's shape without moving anyone: everyone keeps this period's job if it still exists and still rotates.
+  // mutate(keep) can change the jobs, people and pins; keep[k] is the job object person k should keep holding.
+  // Pass g = null to restructure every group at once (adding or removing a person); mutate then gets {week: keep, month: keep}.
+  function restructure(g, mutate) {
+    const now = new Date(), gs = g ? [g] : GROUPS.map((x) => x[0]), keeps = {};
+    gs.forEach((x) => { rebase(x); keeps[x] = cfg.kids.map((_, k) => { const j = jobOf(x, k, now); return j >= 0 ? cfg[x].jobs[j] : null; }); });
+    mutate(g ? keeps[g] : keeps);
+    const N = n();
+    gs.forEach((x) => {
+      const gr = cfg[x], keep = keeps[x];
+      gr.jobs.forEach((j) => { if (!(isInt(j.pin) && j.pin >= 0 && j.pin < N)) j.pin = null; });
+      const rg = ring(gr, N);
+      gr.base = cfg.kids.map((_, k) => { const ji = keep[k] ? gr.jobs.indexOf(keep[k]) : -1; return rg.rotJobs.indexOf(ji); });
+      fixBase(gr, N);
+    });
+  }
+  // Put kid k on rotating job j for the period of date. Whoever had it takes k's old spot, so it stays one name per job.
   function setHolder(g, j, k, date) {
-    const gr = cfg[g], p = period(g, date) - gr.p0, L = ringLen(g), cur = posOf(g, k, date), other = jobHolder(g, j, date);
-    gr.base[k] = mod(j - p, L);
+    const gr = cfg[g], p = period(g, date) - gr.p0, L = ringLen(g), idx = ringOf(g).rotJobs.indexOf(j), cur = posOf(g, k, date), other = jobHolder(g, j, date);
+    if (idx < 0) return;
+    gr.base[k] = mod(idx - p, L);
     if (other >= 0 && other !== k) gr.base[other] = mod(cur - p, L);
   }
   const perKey = (scope, date) => scope === "d" ? "d:" + ymd(date) : scope === "w" ? "w:" + ymd(monday(date)) : scope === "m" ? "m:" + monthKey(date) : "y:" + date.getFullYear();
-  const itemScopes = (g, it) => g === "month" ? ["m"] : g === "year" ? ["y"] : it.when === "w" ? ["w"] : ["d", "w"];
+  const itemScopes = (g, it) => g === "month" ? ["m"] : it.when === "w" ? ["w"] : ["d", "w"];
   const applies = (g, it, date) => g !== "week" || it.when === "d" || it.when === "w" || Number(it.when) === mod(date.getDay() + 6, 7);
   // Who does a chore on a date: a swap wins, then whoever has its job.
   function itemHolder(g, j, it, date, noDay) {
@@ -310,9 +433,9 @@
     }
     return jobHolder(g, j, date);
   }
-  const checkKey = (g, it, date) => perKey(g === "week" ? (it.when === "w" ? "w" : "d") : g === "month" ? "m" : "y", date) + ":" + it.id;
-  const rank = (g, it) => g === "month" ? 3 : g === "year" ? 4 : it.when === "d" ? 0 : it.when === "w" ? 2 : 1;
-  const tagFor = (g, it, date) => g === "month" ? "Monthly · " + MONTHS[date.getMonth()] : g === "year" ? "This year" : it.when === "d" ? "Daily" : it.when === "w" ? "This week" : DAYS[Number(it.when)];
+  const checkKey = (g, it, date) => perKey(g === "month" ? "m" : it.when === "w" ? "w" : "d", date) + ":" + it.id;
+  const rank = (g, it) => g === "month" ? 3 : it.when === "d" ? 0 : it.when === "w" ? 2 : 1;
+  const tagFor = (g, it, date) => g === "month" ? "Monthly · " + MONTHS[date.getMonth()] : it.when === "d" ? "Daily" : it.when === "w" ? "This week" : DAYS[Number(it.when)];
   function tasksFor(k, date) {
     const out = [];
     GROUPS.forEach(([g]) => cfg[g].jobs.forEach((job, j) => job.items.forEach((it) => {
@@ -372,7 +495,7 @@
   }
 
   // ---------- screen ----------
-  let built = false, view = noon(new Date()), followToday = true, swap = null, punchOpen = "", lastAdded = null, drawerOpen = false;
+  let built = false, view = noon(new Date()), followToday = true, swap = null, punchOpen = "", riddleOpen = "", lastAdded = null, drawerOpen = false;
   const root = () => document.getElementById("choresRoot");
   const q = (id) => document.getElementById(id);
 
@@ -394,13 +517,14 @@
 .ch-day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .ch-day[aria-pressed="true"] small { color: var(--bg); opacity: .85; }
 .ch-day.today:not([aria-pressed="true"]) { border-color: var(--accent); }
-.ch-daily { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.ch-daily { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .ch-daily[hidden] { display: none; }
 .ch-daily p { margin: 0; font-size: 1.05rem; }
 .ch-daily .pl { margin-top: 8px; font-weight: 700; }
 .ch-daily .label { margin-bottom: 4px; }
 .ch-daily button { min-height: 44px; border-radius: 22px; padding: 0 16px; font-weight: 700; margin-top: 8px; color: var(--accent); border-color: var(--accent); background: transparent; }
-@media (max-width: 600px) { .ch-daily { grid-template-columns: minmax(0, 1fr); } .ch-day small { display: none; } }
+@media (max-width: 760px) { .ch-daily { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .ch-day small { display: none; } }
 .ch-kids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 @media (max-width: 600px) { .ch-kids { grid-template-columns: minmax(0, 1fr); } }
 .ch-kid { background: var(--surface); --kc-ink: color-mix(in srgb, var(--kc) 50%, var(--fg)); --kc-tint: color-mix(in srgb, var(--kc) 20%, var(--surface));
@@ -438,6 +562,10 @@
 .ch-card li { margin: 3px 0; overflow-wrap: anywhere; }
 .ch-card p { margin: 0; }
 .ch-when { font-weight: 700; }
+.ch-stay { display: flex; gap: 8px; align-items: center; font-size: .85rem; font-weight: 600; min-height: 32px; }
+.ch-stay input { width: 20px; height: 20px; accent-color: var(--accent); }
+.ch-yearly { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.ch-yearly .ch-task { --kc-tint: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .ch-job { border: 1px solid var(--line); border-left: 5px solid var(--kc); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ch-foot { font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
 .ch-det > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
@@ -498,7 +626,7 @@
               h("button", { class: "ch-btn", id: "chNext", type: "button", "aria-label": "Next week" }, "Week →"),
               h("button", { class: "ch-btn pri", id: "chToday", type: "button" }, "Today"),
               h("button", { class: "ch-btn", id: "chLook", type: "button" }, "Look")))),
-        h("section", { class: "panel ch-daily", id: "chDaily", "aria-label": "Joke and fun fact of the day" }),
+        h("section", { class: "panel ch-daily", id: "chDaily", "aria-label": "Joke, riddle and fun fact of the day" }),
         h("div", { class: "ch-days", id: "chDays", role: "group", "aria-label": "Day of the week" }),
         h("div", { class: "ch-kids", id: "chKids" }),
         h("section", { class: "panel" },
@@ -529,13 +657,15 @@
 
   // ---------- joke and fun fact ----------
   function renderDaily() {
-    const day = dayNum(new Date(Date.now() - 6 * 36e5));      // the pair changes at 6 AM
-    const [setup, punch] = JOKES[day % JOKES.length], fact = FACTS[(day + 17) % FACTS.length];
-    const pk = day + "|" + setup, open = punchOpen === pk;
+    const day = dayNum(new Date(Date.now() - 6 * 36e5));      // they change at 6 AM
+    const [setup, punch] = JOKES[day % JOKES.length], fact = FACTS[(day + 17) % FACTS.length], [rq, ra] = RIDDLES[(day + 31) % RIDDLES.length];
+    const pk = day + "|" + setup, open = punchOpen === pk, rk = day + "|" + rq, ropen = riddleOpen === rk;
     const box = q("chDaily");
     box.replaceChildren(
       h("div", null, h("h2", { class: "label" }, "Joke of the day"), h("p", null, setup),
         open ? h("p", { class: "pl" }, punch) : h("button", { type: "button", onclick: () => { punchOpen = pk; renderDaily(); } }, "Show the punchline")),
+      h("div", null, h("h2", { class: "label" }, "Riddle of the day"), h("p", null, rq),
+        ropen ? h("p", { class: "pl" }, ra) : h("button", { type: "button", onclick: () => { riddleOpen = rk; renderDaily(); } }, "Show the answer")),
       h("div", null, h("h2", { class: "label" }, "Fun fact"), h("p", null, fact)));
   }
 
@@ -551,7 +681,7 @@
   }
   function swapMenu(t, cur) {
     const { g, it } = t;
-    const scopes = g === "month" ? [["m", "This month"]] : g === "year" ? [["y", "This year"]] : it.when === "w" ? [["w", "This week"]]
+    const scopes = g === "month" ? [["m", "This month"]] : it.when === "w" ? [["w", "This week"]]
       : it.when === "d" ? [["d", "Just today"], ["w", "All week"]] : [["d", "This " + DAYS[Number(it.when)]]];
     if (!scopes.some((s) => s[0] === swap.scope)) swap.scope = scopes[0][0];
     const applied = itemScopes(g, it).map((s) => perKey(s, view) + ":" + it.id).filter((k) => okKid(ovr[k]));
@@ -586,7 +716,7 @@
     return cfg[g].jobs.map((job, j) => {
       const k = jobHolder(g, j, date), items = job.items.filter((x) => x.t).sort((a, b) => rank(g, a) - rank(g, b));
       return h("div", { class: "ch-card", style: "--kc:" + (k >= 0 ? KID_COLORS[k % 8] : "var(--line)") },
-        h("div", { class: "ch-cardhead" }, h("b", { style: k >= 0 ? kidInk(k) : "" }, k >= 0 ? cfg.kids[k] : "Nobody"), h("span", null, jobName(g, j))),
+        h("div", { class: "ch-cardhead" }, h("b", { style: k >= 0 ? kidInk(k) : "" }, k >= 0 ? cfg.kids[k] : "Nobody"), h("span", null, jobName(g, j) + (isPinned(g, j) ? " · every " + g : ""))),
         items.length ? h("ul", null, items.map((it) => {
           const who = itemHolder(g, j, it, date, true);
           return h("li", null, whenLabel(g, it) ? h("span", { class: "ch-when" }, whenLabel(g, it) + ": ") : null, it.t,
@@ -597,6 +727,19 @@
   function sitting(g, date) {
     const out = cfg.kids.filter((_, k) => jobOf(g, k, date) < 0);
     return out.length && cfg[g].jobs.length ? h("p", { class: "ch-foot" }, "Sitting out: " + out.join(", ") + ".") : null;
+  }
+  // Yearly chores: one shared list for the year, not assigned to anyone. Anyone can tick one off; it starts fresh each January.
+  function yearlyList(date) {
+    const items = cfg.yearly.filter((x) => x.t);
+    if (!items.length) return [];
+    const yr = date.getFullYear(), key = (it) => "y:" + yr + ":" + it.id, done = items.filter((it) => checks[key(it)]).length;
+    return [h("h3", { class: "ch-charth" }, "Sometime in " + yr + " · " + done + " of " + items.length + " done"),
+      h("div", { class: "ch-yearly" }, items.map((it) => {
+        const k = key(it), id = "chk-" + k.replace(/[^\w-]/g, "_"), on = !!checks[k];
+        return h("div", { class: "ch-task" + (on ? " done" : ""), style: "--kc:var(--accent)" },
+          h("input", { type: "checkbox", id, checked: on, onchange: (e) => { if (e.target.checked) checks[k] = true; else delete checks[k]; save(); renderBoard(); } }),
+          h("label", { for: id }, h("div", { class: "txt" }, it.t)), h("span"));
+      }))];
   }
   function renderBoard() {
     const mon = monday(view), today = new Date(), sun = addDays(mon, 6), vk = ymd(view);
@@ -612,13 +755,13 @@
       const tasks = tasksFor(k, view), done = tasks.filter((x) => checks[x.key]).length, j = jobOf("week", k, view);
       return h("section", { class: "panel ch-kid" + (tasks.length && done === tasks.length ? " alldone" : ""), style: "--kc:" + KID_COLORS[k % 8] },
         h("h3", null, name, h("span", null, tasks.length ? (done === tasks.length ? "All done" : done + " of " + tasks.length) : "Nothing today")),
-        cfg.week.jobs.length ? h("div", { class: "ch-sub" }, j >= 0 ? jobName("week", j) + " this week" : "No weekly job this week") : null,
+        cfg.week.jobs.length ? h("div", { class: "ch-sub" }, j >= 0 ? jobName("week", j) + (isPinned("week", j) ? " every week" : " this week") : "No weekly job this week") : null,
         tasks.length ? tasks.flatMap((x) => taskRow(x, k)) : h("div", { class: "ch-task none" }, h("span"), h("div", null, h("div", { class: "txt" }, "Nothing today"))));
     }));
     const sec = (g, title) => cfg[g].jobs.length ? [h("h3", { class: "ch-charth" }, title), h("div", { class: "ch-chart" }, chartCards(g, view)), sitting(g, view)] : [];
     q("chChart").replaceChildren(
-      ...[...sec("week", "This week"), ...sec("month", MONTHS[view.getMonth()]), ...sec("year", String(view.getFullYear()))].filter(Boolean),
-      h("p", { class: "ch-foot" }, "Each week every name moves one job to the right, and the last job wraps back to the first. Monthly and yearly jobs move the same way each month and year. A parent can change who has a job in “Edit the chart”."));
+      ...[...sec("week", "This week"), ...sec("month", MONTHS[view.getMonth()])].filter(Boolean), ...yearlyList(view),
+      h("p", { class: "ch-foot" }, "Each week every name moves one job to the right, and the last job wraps back to the first. Monthly jobs move the same way each month. Jobs marked “every week” stay with one person and are skipped. A parent can change who has a job in “Edit the chart”."));
     if (drawerOpen) renderWeather();
   }
 
@@ -635,20 +778,36 @@
       h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { job.items.splice(pos, 1); redraw(); } }, "×"));
   }
   function jobEditor(g, unit, j, now) {
-    const job = cfg[g].jobs[j], cur = jobHolder(g, j, now);
-    const who = h("select", { "aria-label": "Who has " + jobName(g, j) + " this " + unit,
-      onchange: (e) => { if (e.target.value !== "") { setHolder(g, j, Number(e.target.value), now); redraw(); } } },
+    const job = cfg[g].jobs[j], cur = jobHolder(g, j, now), pinned = isPinned(g, j);
+    const pinnedElsewhere = (k) => cfg[g].jobs.findIndex((x, i) => i !== j && x.pin === k);
+    const who = h("select", { "aria-label": "Who has " + jobName(g, j) + (pinned ? " every " : " this ") + unit,
+      onchange: (e) => {
+        if (e.target.value === "") return;
+        const k = Number(e.target.value);
+        if (pinned) restructure(g, (keep) => { const old = job.pin; job.pin = k; keep[old] = keep[k]; keep[k] = null; });
+        else setHolder(g, j, k, now);
+        redraw();
+      } },
       cur < 0 ? h("option", { value: "" }, "Nobody") : null,
-      cfg.kids.map((nm, k) => { const o = jobOf(g, k, now); return h("option", { value: String(k) }, nm + (k === cur ? "" : o >= 0 ? " (trade with " + jobName(g, o) + ")" : " (sitting out)")); }));
+      cfg.kids.map((nm, k) => {
+        const pe = pinnedElsewhere(k), o = jobOf(g, k, now);
+        if (pe >= 0) return h("option", { value: String(k), disabled: true }, nm + " (stays on " + jobName(g, pe) + ")");
+        return h("option", { value: String(k) }, nm + (k === cur ? "" : pinned ? "" : o >= 0 ? " (trade with " + jobName(g, o) + ")" : " (sitting out)"));
+      }));
     who.value = cur < 0 ? "" : String(cur);
+    const stay = h("label", { class: "ch-stay" },
+      h("input", { type: "checkbox", checked: pinned, disabled: cur < 0,
+        onchange: (e) => { const on = e.target.checked; restructure(g, () => { job.pin = on ? cur : null; }); redraw(); } }),
+      " Stays with " + (cur >= 0 ? cfg.kids[cur] : "them") + " every " + unit + " (doesn't rotate)");
     return h("div", { class: "ch-job", style: "--kc:" + (cur >= 0 ? KID_COLORS[cur % 8] : "var(--line)") },
       h("div", { class: "ch-edit" },
         h("label", { class: "slot", style: "flex:1 1 160px" }, "Job name", h("input", { type: "text", value: job.name, maxlength: "30", placeholder: jobName(g, j), onchange: (e) => { job.name = e.target.value.trim(); redraw(); } })),
-        h("label", { class: "slot", style: "flex:1 1 200px" }, "This " + unit, who)),
+        h("label", { class: "slot", style: "flex:1 1 200px" }, pinned ? "Every " + unit : "This " + unit, who)),
+      stay,
       h("div", { class: "ch-list" }, job.items.map((it, pos) => itemRow(g, job, it, pos))),
       h("div", { class: "ch-row" }, h("button", { class: "ch-btn", type: "button", onclick: () => { const id = newId(); job.items.push(g === "week" ? { id, t: "", when: "d" } : { id, t: "" }); lastAdded = id; redraw(); } }, "Add a chore"),
         h("button", { class: "ch-btn", type: "button",
-          onclick: () => { if (!confirm("Remove " + jobName(g, j) + " and its chores?")) return; rebase(g); cfg[g].jobs.splice(j, 1); cfg[g].base = cfg[g].base.map((b) => b > j ? b - 1 : b === j ? -1 : b); fixBase(cfg[g], n()); redraw(); } }, "Remove " + jobName(g, j))));
+          onclick: () => { if (!confirm("Remove " + jobName(g, j) + " and its chores?")) return; restructure(g, () => { cfg[g].jobs.splice(j, 1); }); redraw(); } }, "Remove " + jobName(g, j))));
   }
   function renderEditor() {
     const ed = q("chEd"), N = n(), now = new Date();
@@ -656,16 +815,23 @@
       h("div", { class: "grid" }, cfg.kids.map((nm, k) => h("label", { class: "slot" }, "Person " + (k + 1),
         h("input", { type: "text", value: nm, maxlength: "24", onchange: (e) => { cfg.kids[k] = e.target.value.trim() || "Kid " + (k + 1); redraw(); } })))),
       h("div", { class: "ch-row", style: "margin-top:8px" },
-        h("button", { class: "ch-btn", type: "button", disabled: N >= 8, onclick: () => { GROUPS.forEach(([g]) => { rebase(g); cfg[g].base.push(-1); }); cfg.kids.push("Kid " + (N + 1)); GROUPS.forEach(([g]) => fixBase(cfg[g], N + 1)); redraw(); } }, "Add a person"),
-        h("button", { class: "ch-btn", type: "button", disabled: N <= 2, onclick: () => { if (!confirm("Remove " + cfg.kids[N - 1] + "?")) return; GROUPS.forEach(([g]) => { rebase(g); cfg[g].base.pop(); }); cfg.kids.pop(); GROUPS.forEach(([g]) => fixBase(cfg[g], N - 1)); redraw(); } }, "Remove " + cfg.kids[N - 1])));
+        h("button", { class: "ch-btn", type: "button", disabled: N >= 8, onclick: () => { restructure(null, () => { cfg.kids.push("Kid " + (N + 1)); }); redraw(); } }, "Add a person"),
+        h("button", { class: "ch-btn", type: "button", disabled: N <= 2, onclick: () => { if (!confirm("Remove " + cfg.kids[N - 1] + "?")) return; restructure(null, () => { cfg.kids.pop(); }); redraw(); } }, "Remove " + cfg.kids[N - 1])));
     const groups = GROUPS.map(([g, title, unit]) =>
       h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:2px" }, title),
-        h("p", { style: "margin-bottom:8px" }, "Each " + unit + " every name moves one job to the right. Pick who has each job this " + unit + " and the rest follows; picking someone trades places with whoever had it." +
+        h("p", { style: "margin-bottom:8px" }, "Each " + unit + " every name moves one job to the right. Pick who has each job this " + unit + " and the rest follows; picking someone trades places with whoever had it. Tick “Stays with” to keep a job with one person: that job and that person are skipped when the names move." +
           (g === "week" ? " A chore can be every day, on one day of the week, or once that week." : "")),
         h("div", { class: "ch-list" }, cfg[g].jobs.map((_, j) => jobEditor(g, unit, j, now))),
         h("div", { class: "ch-row", style: "margin-top:8px" },
-          h("button", { class: "ch-btn", type: "button", disabled: cfg[g].jobs.length >= 12, onclick: () => { rebase(g); const id = newId(); cfg[g].jobs.push({ id: newId(), name: "", items: [g === "week" ? { id, t: "", when: "d" } : { id, t: "" }] }); fixBase(cfg[g], n()); lastAdded = id; redraw(); } }, "Add a " + unit + "ly job"))));
-    ed.replaceChildren(kidsRow, ...groups);
+          h("button", { class: "ch-btn", type: "button", disabled: cfg[g].jobs.length >= 12, onclick: () => { const id = newId(); restructure(g, () => { cfg[g].jobs.push({ id: newId(), name: "", pin: null, items: [g === "week" ? { id, t: "", when: "d" } : { id, t: "" }] }); }); lastAdded = id; redraw(); } }, "Add a " + unit + "ly job"))));
+    const yearly = h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:2px" }, "Yearly chores"),
+      h("p", { style: "margin-bottom:8px" }, "Things to get done sometime during the year. They aren't assigned to anyone: tick them off on the chart as they get done, and the list starts fresh each January."),
+      h("div", { class: "ch-list" }, cfg.yearly.map((it, pos) => h("div", { class: "ch-edit" },
+        h("input", { type: "text", value: it.t, maxlength: "80", placeholder: "Describe the chore", "aria-label": "Yearly chore " + (pos + 1), "data-id": it.id, onchange: (e) => { it.t = e.target.value.trim(); redraw(); } }),
+        h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { cfg.yearly.splice(pos, 1); redraw(); } }, "×")))),
+      h("div", { class: "ch-row", style: "margin-top:8px" },
+        h("button", { class: "ch-btn", type: "button", disabled: cfg.yearly.length >= 40, onclick: () => { const id = newId(); cfg.yearly.push({ id, t: "" }); lastAdded = id; redraw(); } }, "Add a yearly chore")));
+    ed.replaceChildren(kidsRow, ...groups, yearly);
     if (lastAdded) { const el = ed.querySelector('input[data-id="' + lastAdded + '"]'); if (el) el.focus(); lastAdded = null; }
   }
 
