@@ -1,22 +1,34 @@
 "use strict";
-// Chores: rotating daily, weekly and monthly chores for the kids, with swaps, a joke and a fun fact of the day,
-// and a slide-out "what to wear" panel fed by the live forecast. Everything is saved on this device only (lw.chores).
+// Chores: a chore chart of jobs (each a set of daily, one-day and weekly chores) where every name moves one job to the right
+// each week (monthly and yearly jobs each month and year), with swaps, a joke and fun fact of the day, and a slide-out
+// "what to wear" panel fed by the live forecast. Everything is saved on this device only (lw.chores).
 // Globals it reads from index.html: $, store, lastData, t, cToF. It adds window.showChores and window.refreshChoresWeather.
 // Wrapped in an IIFE because top-level const names collide across classic scripts.
 (() => {
   const KEY = "lw.chores";
-  const LISTS = [["daily", "Daily chores", "Done every day."], ["weekly", "Weekly chores", "Done once a week."], ["monthly", "Monthly chores", "Done once a month."]];
   const KID_COLORS = ["#8b5cf6", "#0d9488", "#ea580c", "#2563eb", "#db2777", "#65a30d", "#0891b2", "#a16207"];
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-  // Generic starting point. Real names and chores are typed in the app and stay on the device, not in this public repo.
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  // Weekly, monthly and yearly jobs. Names move one job to the right each week, month or year.
+  const GROUPS = [["week", "Weekly jobs", "week"], ["month", "Monthly jobs", "month"], ["year", "Yearly jobs", "year"]];
+  // When a chore in a weekly job is due: every day, one day of the week (0 = Monday), or any time that week.
+  const WHEN = [["d", "Every day"], ...DAYS.map((d, i) => [String(i), d + "s"]), ["w", "Once that week"]];
+
+  // Generic starting point, laid out like a paper chore chart. Real names and chores are typed in the app and stay on the device.
+  const item = (t, when) => ({ t, when });
   const DEF = {
     kids: ["Kid 1", "Kid 2", "Kid 3", "Kid 4"],
-    daily: ["Empty or load the dishwasher", "Set and clear the table", "Empty the kitchen trash", "Feed the pets"],
-    weekly: ["Vacuum the living room", "Clean the bathrooms", "Take the bins to the curb", "Wipe the counters and sweep the kitchen"],
-    monthly: ["Wash the windows", "Clean out the fridge", "Tidy the garage", "Dust the baseboards and vents"]
+    week: [
+      [item("Load the dishwasher", "d"), item("Change your sheets", "1"), item("Vacuum your bedroom", "2"), item("Vacuum the family room", "w")],
+      [item("Feed the pets", "d"), item("Change your sheets", "1"), item("Vacuum your bedroom", "2"), item("Clean the microwave and stove", "3")],
+      [item("Set the table", "d"), item("Empty the kitchen trash", "d"), item("Put the trash bins out", "6"), item("Mop the floors", "w")],
+      [item("Empty the dishwasher", "d"), item("Clear the dinner table", "d"), item("Change your sheets", "1"), item("Wash the windows", "w")]
+    ],
+    month: [[item("Oil the dining table")], [item("Dust the shelves")]],
+    year: [[item("Clean the window screens")]]
   };
 
   // One joke and one fun fact a day, picked by date (the day turns over at 6 AM). They repeat after a couple of months.
@@ -206,67 +218,108 @@
     return e;
   }
 
-  // ---------- chores and saved state ----------
-  // Each chore is {id, t: text, pin: kid number or null}. A rotating chore moves one kid to the right each week (monthly: each month).
-  function normList(arr) {
-    const seen = {};
-    return (Array.isArray(arr) ? arr : []).map((x, i) => {
-      let id = typeof x === "string" ? "s" + i : String(x && x.id != null ? x.id : "s" + i);
-      while (seen[id]) id += "x";
-      seen[id] = true;
-      return typeof x === "string" ? { id, t: x, pin: null }
-        : { id, t: String((x && x.t) || ""), pin: (x && Number.isInteger(x.pin) && x.pin >= 0) ? x.pin : null };
-    });
+  // ---------- the chart and saved state ----------
+  // Like a paper chore chart: each job (a column on the chart) is a set of chores, some every day, some on one day of the
+  // week, some once that week. Each week every name moves one job to the right, and the last job wraps back to the first.
+  // Monthly and yearly jobs work the same way, moving each month or year. With more people than jobs, the extra people
+  // sit out that turn and come back in as the names move.
+  // Each group stores where each person sat (base[kid] = job position) in period p0; positions past the last job are "sitting out".
+  const period = (g, d) => g === "week" ? Math.round((dayNum(monday(d)) - 4) / 7) : g === "month" ? d.getFullYear() * 12 + d.getMonth() : d.getFullYear();
+  const isInt = (v) => Number.isInteger(v);
+  function normItem(x, g, i) {
+    const out = { id: String((x && x.id) || "i" + i + newId()), t: String((x && x.t) || "").slice(0, 80) };
+    if (g === "week") out.when = WHEN.some((w) => w[0] === (x && x.when)) ? x.when : "w";
+    return out;
+  }
+  function fixBase(gr, N) {
+    const L = Math.max(gr.jobs.length, N), used = new Set();
+    const base = Array.from({ length: N }, (_, k) => { const v = gr.base[k]; if (!isInt(v) || v < 0 || v >= L || used.has(v)) return null; used.add(v); return v; });
+    gr.base = base.map((v) => { if (v !== null) return v; let p = 0; while (used.has(p)) p++; used.add(p); return p; });
+  }
+  function normGroup(gr, g, N, defJobs) {
+    gr = gr && Array.isArray(gr.jobs) ? gr : { jobs: defJobs.map((items) => ({ items })) };
+    const out = {
+      jobs: gr.jobs.slice(0, 12).map((j, ji) => ({ id: String((j && j.id) || newId() + ji), name: String((j && j.name) || "").slice(0, 30), items: (j && Array.isArray(j.items) ? j.items : []).slice(0, 30).map((x, i) => normItem(x, g, i)) })),
+      base: Array.isArray(gr.base) ? gr.base.slice() : [],
+      p0: isInt(gr.p0) ? gr.p0 : period(g, new Date())
+    };
+    if (!Array.isArray(gr.base)) out.base = Array.from({ length: N }, (_, k) => k);
+    fixBase(out, N);
+    return out;
+  }
+  // Charts saved before jobs existed had one list each of daily, weekly and monthly chores that each rotated on their own.
+  // Turn this week's assignments into one job per kid, so nobody's chores change on the day of the update.
+  function migrate(c) {
+    const N = c.kids.length, a = /^\d{4}-\d{2}-\d{2}$/.test(c.anchor || "") ? parse(c.anchor) : monday(new Date()), now = new Date();
+    const shift = { w: Math.round((dayNum(monday(now)) - dayNum(monday(a))) / 7), m: (now.getFullYear() * 12 + now.getMonth()) - (a.getFullYear() * 12 + a.getMonth()) };
+    const deal = (list, s) => { let r = 0; return (Array.isArray(list) ? list : []).map((x) => {
+      const t = typeof x === "string" ? x : String((x && x.t) || ""), pin = x && isInt(x.pin) && x.pin >= 0 && x.pin < N ? x.pin : null;
+      if (!t) return null;
+      const who = pin !== null ? pin : mod(r++ + s, N);
+      return { id: typeof x === "string" ? newId() : String(x.id || newId()), t, who };
+    }).filter(Boolean); };
+    const week = Array.from({ length: N }, () => ({ items: [] })), month = Array.from({ length: N }, () => ({ items: [] }));
+    deal(c.daily, shift.w).forEach((x) => week[x.who].items.push({ id: x.id, t: x.t, when: "d" }));
+    deal(c.weekly, shift.w).forEach((x) => week[x.who].items.push({ id: x.id, t: x.t, when: "w" }));
+    deal(c.monthly, shift.m).forEach((x) => month[x.who].items.push({ id: x.id, t: x.t }));
+    // Drop empty jobs, and seat each kid at the job that holds their chores (kids with none sit out until the names move).
+    const seat = (jobs) => { const kept = jobs.map((j, k) => j.items.length ? k : -1).filter((k) => k >= 0); return { jobs: kept.map((k) => jobs[k]), base: jobs.map((_, k) => kept.indexOf(k)) }; };
+    const w = seat(week), m = seat(month);
+    return { v: 2, kids: c.kids, week: { jobs: w.jobs, base: w.base, p0: period("week", now) }, month: { jobs: m.jobs, base: m.base, p0: period("month", now) }, year: { jobs: [], base: [], p0: period("year", now) } };
   }
   function normalize(c) {
     c = c || {};
-    const out = {
-      kids: Array.isArray(c.kids) && c.kids.length >= 2 ? c.kids.map(String).slice(0, 8) : DEF.kids.slice(),
-      anchor: /^\d{4}-\d{2}-\d{2}$/.test(c.anchor || "") ? c.anchor : ymd(monday(new Date()))
-    };
-    LISTS.forEach(([l]) => { out[l] = normList(Array.isArray(c[l]) ? c[l] : DEF[l]); });
+    const kids = Array.isArray(c.kids) && c.kids.length >= 2 ? c.kids.map(String).slice(0, 8) : DEF.kids.slice();
+    if (c.kids && c.v !== 2) c = migrate(Object.assign({}, c, { kids }));
+    const out = { v: 2, kids };
+    GROUPS.forEach(([g]) => { out[g] = normGroup(c[g], g, kids.length, DEF[g]); });
     return out;
   }
   const saved = store.get(KEY);
-  let cfg = normalize(saved && saved.cfg), checks = (saved && saved.checks) || {}, ovr = (saved && saved.ovr) || {};
+  let cfg = normalize(saved && saved.cfg), checks = (saved && saved.checks) || {}, ovr = (saved && saved.cfg && saved.cfg.v === 2 && saved.ovr) || {};
   const save = () => store.set(KEY, { cfg, checks, ovr });
-  if (!saved) save();           // keep the starting week from changing on the next visit
+  save();           // keeps this week's line-up from moving on the next visit, and stores a migrated chart
 
   const n = () => cfg.kids.length;
-  const okKid = (v) => Number.isInteger(v) && v >= 0 && v < n();
-  const weekShift = (mon) => Math.round((dayNum(mon) - dayNum(monday(parse(cfg.anchor)))) / 7);
-  const monthShift = (d) => { const a = parse(cfg.anchor); return (d.getFullYear() * 12 + d.getMonth()) - (a.getFullYear() * 12 + a.getMonth()); };
-  function scopeKey(list, scope, id, date) {
-    const p = scope === "d" ? ymd(date) : scope === "w" ? ymd(monday(date)) : monthKey(date);
-    return list + ":" + scope + ":" + p + ":" + id;
+  const okKid = (v) => isInt(v) && v >= 0 && v < n();
+  const ringLen = (g) => Math.max(cfg[g].jobs.length, n());
+  const posOf = (g, k, date) => mod(cfg[g].base[k] + period(g, date) - cfg[g].p0, ringLen(g));
+  const jobHolder = (g, j, date) => cfg.kids.findIndex((_, k) => posOf(g, k, date) === j);
+  const jobOf = (g, k, date) => { const p = posOf(g, k, date); return p < cfg[g].jobs.length ? p : -1; };
+  const jobName = (g, j) => cfg[g].jobs[j].name || (g === "week" ? "Job " : g === "month" ? "Monthly job " : "Yearly job ") + (j + 1);
+  // Before adding or removing a person or a job, pin everyone's spot to this period so nobody jumps.
+  function rebase(g) {
+    const gr = cfg[g], p = period(g, new Date()), L = ringLen(g);
+    gr.base = gr.base.map((b) => mod(b + p - gr.p0, L)); gr.p0 = p;
   }
-  const appliedKeys = (list, id, date) => (list === "daily" ? ["d", "w"] : list === "weekly" ? ["w"] : ["m"]).map((s) => scopeKey(list, s, id, date));
-  // Rotating chores are dealt out in list order, one kid at a time; pinned and blank chores don't use up a turn.
-  function rotRank(list, pos) {
-    let r = 0;
-    for (let i = 0; i < pos; i++) { const c = cfg[list][i]; if (c.t && !okKid(c.pin)) r++; }
-    return r;
+  // Put kid k on job j for the period of date. Whoever had it takes k's old spot, so it stays one name per job.
+  function setHolder(g, j, k, date) {
+    const gr = cfg[g], p = period(g, date) - gr.p0, L = ringLen(g), cur = posOf(g, k, date), other = jobHolder(g, j, date);
+    gr.base[k] = mod(j - p, L);
+    if (other >= 0 && other !== k) gr.base[other] = mod(cur - p, L);
   }
-  // Who holds the chore at position pos on a date: a swap wins, then a pin, then the rotation.
-  function holderOn(list, pos, date, noDay) {
-    const c = cfg[list][pos], ks = appliedKeys(list, c.id, date);
-    for (let i = 0; i < ks.length; i++) {
-      if (noDay && list === "daily" && i === 0) continue;
-      if (okKid(ovr[ks[i]])) return ovr[ks[i]];
+  const perKey = (scope, date) => scope === "d" ? "d:" + ymd(date) : scope === "w" ? "w:" + ymd(monday(date)) : scope === "m" ? "m:" + monthKey(date) : "y:" + date.getFullYear();
+  const itemScopes = (g, it) => g === "month" ? ["m"] : g === "year" ? ["y"] : it.when === "w" ? ["w"] : ["d", "w"];
+  const applies = (g, it, date) => g !== "week" || it.when === "d" || it.when === "w" || Number(it.when) === mod(date.getDay() + 6, 7);
+  // Who does a chore on a date: a swap wins, then whoever has its job.
+  function itemHolder(g, j, it, date, noDay) {
+    for (const s of itemScopes(g, it)) {
+      if (noDay && s === "d") continue;
+      const v = ovr[perKey(s, date) + ":" + it.id];
+      if (okKid(v)) return v;
     }
-    if (okKid(c.pin)) return c.pin;
-    return mod(rotRank(list, pos) + (list === "monthly" ? monthShift(date) : weekShift(monday(date))), n());
+    return jobHolder(g, j, date);
   }
+  const checkKey = (g, it, date) => perKey(g === "week" ? (it.when === "w" ? "w" : "d") : g === "month" ? "m" : "y", date) + ":" + it.id;
+  const rank = (g, it) => g === "month" ? 3 : g === "year" ? 4 : it.when === "d" ? 0 : it.when === "w" ? 2 : 1;
+  const tagFor = (g, it, date) => g === "month" ? "Monthly · " + MONTHS[date.getMonth()] : g === "year" ? "This year" : it.when === "d" ? "Daily" : it.when === "w" ? "This week" : DAYS[Number(it.when)];
   function tasksFor(k, date) {
     const out = [];
-    [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly · " + MONTHS[date.getMonth()]]].forEach(([list, tag]) => {
-      cfg[list].forEach((c, pos) => {
-        if (!c.t || holderOn(list, pos, date) !== k) return;
-        const key = (list === "daily" ? "d:" + ymd(date) : list === "weekly" ? "w:" + ymd(monday(date)) : "m:" + monthKey(date)) + ":" + c.id;
-        out.push({ list, tag, c, pos, key });
-      });
-    });
-    return out;
+    GROUPS.forEach(([g]) => cfg[g].jobs.forEach((job, j) => job.items.forEach((it) => {
+      if (!it.t || !applies(g, it, date) || itemHolder(g, j, it, date) !== k) return;
+      out.push({ g, j, it, key: checkKey(g, it, date), tag: tagFor(g, it, date) });
+    })));
+    return out.sort((a, b) => rank(a.g, a.it) - rank(b.g, b.it));
   }
 
   // ---------- parent PIN ----------
@@ -375,12 +428,17 @@
 .ch-kidbtn { border-color: var(--kc); color: var(--kc-ink); }
 .ch-kidbtn:disabled { opacity: .45; cursor: default; }
 .ch-scope[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.ch-tablewrap { overflow-x: auto; margin-top: 8px; }
-.ch table { border-collapse: collapse; width: 100%; min-width: 520px; }
-.ch th, .ch td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); font-size: .9rem; }
-.ch td div + div { margin-top: 4px; }
-.ch thead th { border-top: none; font: 600 .8rem var(--body); }
-.ch tbody th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.ch-charth { margin: 14px 0 8px; font: 600 1rem var(--display); }
+.ch-chart { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ch-card { border: 1px solid var(--line); border-top: 5px solid var(--kc); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
+.ch-cardhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.ch-cardhead b { font: 700 1.2rem var(--display); }
+.ch-cardhead span { font-size: .75rem; color: var(--muted); font-weight: 600; }
+.ch-card ul { margin: 0; padding-left: 18px; font-size: .92rem; }
+.ch-card li { margin: 3px 0; overflow-wrap: anywhere; }
+.ch-card p { margin: 0; }
+.ch-when { font-weight: 700; }
+.ch-job { border: 1px solid var(--line); border-left: 5px solid var(--kc); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ch-foot { font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
 .ch-det > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .ch-ed { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 8px; }
@@ -392,7 +450,8 @@
 .ch-list { display: flex; flex-direction: column; gap: 8px; }
 .ch-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ch-edit input[type="text"] { flex: 1 1 220px; width: auto; }
-.ch-edit select { flex: 0 1 230px; width: auto; }
+.ch-edit select { flex: 0 1 200px; width: auto; }
+.ch-edit .slot select, .ch-edit .slot input { flex: none; width: 100%; }
 .ch-x { min-width: 44px; padding: 0; font-size: 1.3rem; line-height: 1; border-radius: 22px; min-height: 44px; }
 .ch-wxtab { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 20; writing-mode: vertical-rl; min-height: 96px; padding: 14px 8px; border-radius: 14px 0 0 14px; border-right: none; background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; letter-spacing: .08em; }
 .ch-back { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.4); }
@@ -443,10 +502,9 @@
         h("div", { class: "ch-days", id: "chDays", role: "group", "aria-label": "Day of the week" }),
         h("div", { class: "ch-kids", id: "chKids" }),
         h("section", { class: "panel" },
-          h("h2", { class: "label" }, "Who has what this week"),
-          h("div", { class: "ch-tablewrap" }, h("table", { id: "chMatrix" })),
-          h("p", { class: "ch-foot", id: "chMatrixNote" })),
-        h("details", { class: "panel ch-det", id: "chEditor" }, h("summary", null, "Edit kids, chores and rotation"), h("div", { class: "ch-ed", id: "chEd" })),
+          h("h2", { class: "label" }, "The chart"),
+          h("div", { id: "chChart" })),
+        h("details", { class: "panel ch-det", id: "chEditor" }, h("summary", null, "Edit the chart: names, jobs, chores and who has what"), h("div", { class: "ch-ed", id: "chEd" })),
         h("p", { class: "ch-foot" }, "Chores are saved on this device only. On an iPad, set them up from the Home Screen icon, since Safari and the icon keep separate storage.")),
       h("button", { class: "ch-wxtab", id: "chWxTab", type: "button", "aria-expanded": "false", "aria-controls": "chWxPanel" }, "Weather"),
       h("div", { class: "ch-back", id: "chBack", hidden: true }),
@@ -455,7 +513,7 @@
         h("div", { id: "chWxBody" }),
         h("button", { class: "ch-btn", id: "chWxFull", type: "button" }, "See the full forecast")));
     q("chEditor").querySelector("summary").addEventListener("click", (e) => {
-      if (!q("chEditor").open && !isUnlocked()) { e.preventDefault(); requirePin(() => { q("chEditor").open = true; }, "Enter the PIN to add, remove or change chores."); }
+      if (!q("chEditor").open && !isUnlocked()) { e.preventDefault(); requirePin(() => { q("chEditor").open = true; }, "Enter the PIN to change the chart."); }
     });
     q("chPrev").onclick = () => { view = addDays(view, -7); followToday = false; renderBoard(); };
     q("chNext").onclick = () => { view = addDays(view, 7); followToday = false; renderBoard(); };
@@ -486,20 +544,22 @@
     if (kid === null) delete ovr[key]; else ovr[key] = kid;
     save(); renderBoard();
   }
-  function toggleSwap(list, id) {
-    if (!isUnlocked() && !(swap && swap.list === list && swap.id === id)) { requirePin(() => toggleSwap(list, id), "Enter the PIN to swap a chore."); return; }
-    swap = (swap && swap.list === list && swap.id === id) ? null : { list, id, scope: null };
+  function toggleSwap(id) {
+    if (!isUnlocked() && !(swap && swap.id === id)) { requirePin(() => toggleSwap(id), "Enter the PIN to swap a chore."); return; }
+    swap = (swap && swap.id === id) ? null : { id, scope: null };
     renderBoard();
   }
-  function swapMenu(list, c, cur) {
-    const scopes = list === "daily" ? [["d", "Just today"], ["w", "All week"]] : list === "weekly" ? [["w", "This week"]] : [["m", "This month"]];
+  function swapMenu(t, cur) {
+    const { g, it } = t;
+    const scopes = g === "month" ? [["m", "This month"]] : g === "year" ? [["y", "This year"]] : it.when === "w" ? [["w", "This week"]]
+      : it.when === "d" ? [["d", "Just today"], ["w", "All week"]] : [["d", "This " + DAYS[Number(it.when)]]];
     if (!scopes.some((s) => s[0] === swap.scope)) swap.scope = scopes[0][0];
-    const applied = appliedKeys(list, c.id, view).filter((k) => okKid(ovr[k]));
+    const applied = itemScopes(g, it).map((s) => perKey(s, view) + ":" + it.id).filter((k) => okKid(ovr[k]));
     return h("div", { class: "ch-swapmenu" },
-      h("div", { class: "ch-lab" }, "Give “" + c.t + "” to"),
+      h("div", { class: "ch-lab" }, "Give “" + it.t + "” to"),
       h("div", { class: "ch-row" }, cfg.kids.map((nm, k) => h("button", { class: "ch-kidbtn", type: "button", style: "--kc:" + KID_COLORS[k % 8] + ";--kc-ink:color-mix(in srgb," + KID_COLORS[k % 8] + " 50%,var(--fg))",
         "aria-pressed": k === cur ? "true" : "false", disabled: k === cur,
-        onclick: () => { const key = scopeKey(list, swap.scope, c.id, view); swap = null; setOverride(key, k); } }, nm))),
+        onclick: () => { const key = perKey(swap.scope, view) + ":" + it.id; swap = null; setOverride(key, k); } }, nm))),
       scopes.length > 1
         ? h("div", { class: "ch-row" }, h("span", { class: "ch-lab" }, "For"), scopes.map(([s, l]) => h("button", { class: "ch-scope", type: "button", "aria-pressed": swap.scope === s ? "true" : "false", onclick: () => { swap.scope = s; renderBoard(); } }, l)))
         : h("div", { class: "ch-lab" }, "For " + scopes[0][1].toLowerCase()),
@@ -509,16 +569,35 @@
   }
   function taskRow(t, k) {
     const on = !!checks[t.key], id = "chk-" + t.key.replace(/[^\w-]/g, "_");
-    const swapped = appliedKeys(t.list, t.c.id, view).some((x) => okKid(ovr[x]));
-    const open = !!(swap && swap.list === t.list && swap.id === t.c.id);
+    const swapped = itemHolder(t.g, t.j, t.it, view) !== jobHolder(t.g, t.j, view);
+    const open = !!(swap && swap.id === t.it.id);
     const row = h("div", { class: "ch-task" + (on ? " done" : "") },
       h("input", { type: "checkbox", id, checked: on, onchange: (e) => { if (e.target.checked) checks[t.key] = true; else delete checks[t.key]; save(); renderBoard(); } }),
-      h("label", { for: id }, h("div", { class: "tag" }, t.tag + (swapped ? " · swapped" : "")), h("div", { class: "txt" }, t.c.t)),
-      h("button", { class: "ch-swapbtn", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Reassign " + t.c.t, onclick: () => toggleSwap(t.list, t.c.id) }, "Swap"));
-    return open ? [row, swapMenu(t.list, t.c, k)] : [row];
+      h("label", { for: id }, h("div", { class: "tag" }, t.tag + (swapped ? " · swapped" : "")), h("div", { class: "txt" }, t.it.t)),
+      h("button", { class: "ch-swapbtn", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Reassign " + t.it.t, onclick: () => toggleSwap(t.it.id) }, "Swap"));
+    return open ? [row, swapMenu(t, k)] : [row];
   }
 
   // ---------- board ----------
+  const kidInk = (k) => "color:color-mix(in srgb," + KID_COLORS[k % 8] + " 50%,var(--fg))";
+  const whenLabel = (g, it) => g !== "week" ? "" : it.when === "d" ? "Daily" : it.when === "w" ? "Weekly" : DAYS[Number(it.when)];
+  // One card per job, like a column on the paper chart: whose name is on it now, and its chores.
+  function chartCards(g, date) {
+    return cfg[g].jobs.map((job, j) => {
+      const k = jobHolder(g, j, date), items = job.items.filter((x) => x.t).sort((a, b) => rank(g, a) - rank(g, b));
+      return h("div", { class: "ch-card", style: "--kc:" + (k >= 0 ? KID_COLORS[k % 8] : "var(--line)") },
+        h("div", { class: "ch-cardhead" }, h("b", { style: k >= 0 ? kidInk(k) : "" }, k >= 0 ? cfg.kids[k] : "Nobody"), h("span", null, jobName(g, j))),
+        items.length ? h("ul", null, items.map((it) => {
+          const who = itemHolder(g, j, it, date, true);
+          return h("li", null, whenLabel(g, it) ? h("span", { class: "ch-when" }, whenLabel(g, it) + ": ") : null, it.t,
+            who !== k && who >= 0 ? h("span", { class: "ch-sub" }, " → " + cfg.kids[who]) : null);
+        })) : h("p", { class: "ch-sub" }, "No chores yet"));
+    });
+  }
+  function sitting(g, date) {
+    const out = cfg.kids.filter((_, k) => jobOf(g, k, date) < 0);
+    return out.length && cfg[g].jobs.length ? h("p", { class: "ch-foot" }, "Sitting out: " + out.join(", ") + ".") : null;
+  }
   function renderBoard() {
     const mon = monday(view), today = new Date(), sun = addDays(mon, 6), vk = ymd(view);
     q("chWeek").textContent = MON[mon.getMonth()] + " " + mon.getDate() + " – " + (sun.getMonth() !== mon.getMonth() ? MON[sun.getMonth()] + " " : "") + sun.getDate();
@@ -530,53 +609,63 @@
         onclick: () => { view = d; followToday = ymd(d) === ymd(new Date()); renderBoard(); } }, nm, h("small", null, MON[d.getMonth()] + " " + d.getDate()));
     }));
     q("chKids").replaceChildren(...cfg.kids.map((name, k) => {
-      const tasks = tasksFor(k, view), done = tasks.filter((x) => checks[x.key]).length;
+      const tasks = tasksFor(k, view), done = tasks.filter((x) => checks[x.key]).length, j = jobOf("week", k, view);
       return h("section", { class: "panel ch-kid" + (tasks.length && done === tasks.length ? " alldone" : ""), style: "--kc:" + KID_COLORS[k % 8] },
-        h("h3", null, name, h("span", null, tasks.length ? (done === tasks.length ? "All done" : done + " of " + tasks.length) : "Nothing assigned")),
-        tasks.length ? tasks.flatMap((x) => taskRow(x, k)) : h("div", { class: "ch-task none" }, h("span"), h("div", null, h("div", { class: "txt" }, "Nothing assigned"))));
+        h("h3", null, name, h("span", null, tasks.length ? (done === tasks.length ? "All done" : done + " of " + tasks.length) : "Nothing today")),
+        cfg.week.jobs.length ? h("div", { class: "ch-sub" }, j >= 0 ? jobName("week", j) + " this week" : "No weekly job this week") : null,
+        tasks.length ? tasks.flatMap((x) => taskRow(x, k)) : h("div", { class: "ch-task none" }, h("span"), h("div", null, h("div", { class: "txt" }, "Nothing today"))));
     }));
-    const rows = [["Daily", "daily"], ["Weekly", "weekly"], ["Monthly · " + MONTHS[view.getMonth()], "monthly"]];
-    q("chMatrix").replaceChildren(
-      h("thead", null, h("tr", null, h("th"), cfg.kids.map((nm, k) => h("th", { style: "color:color-mix(in srgb," + KID_COLORS[k % 8] + " 50%,var(--fg))" }, nm)))),
-      h("tbody", null, rows.map(([lbl, list]) => h("tr", null, h("th", { scope: "row" }, lbl),
-        cfg.kids.map((_, k) => {
-          const names = cfg[list].filter((c, pos) => c.t && holderOn(list, pos, view, true) === k).map((c) => c.t);
-          return h("td", null, names.length ? names.map((x) => h("div", null, x)) : h("span", { class: "ch-sub" }, "—"));
-        })))));
-    q("chMatrixNote").textContent = "Each week the rotating daily and weekly chores move one kid to the right (the last kid wraps back to the first). Monthly chores move one kid to the right each month. Chores set to Always stay put. Swaps count for a week or a month here, not for a single day.";
+    const sec = (g, title) => cfg[g].jobs.length ? [h("h3", { class: "ch-charth" }, title), h("div", { class: "ch-chart" }, chartCards(g, view)), sitting(g, view)] : [];
+    q("chChart").replaceChildren(
+      ...[...sec("week", "This week"), ...sec("month", MONTHS[view.getMonth()]), ...sec("year", String(view.getFullYear()))].filter(Boolean),
+      h("p", { class: "ch-foot" }, "Each week every name moves one job to the right, and the last job wraps back to the first. Monthly and yearly jobs move the same way each month and year. A parent can change who has a job in “Edit the chart”."));
     if (drawerOpen) renderWeather();
   }
 
   // ---------- editor ----------
-  function choreEditRow(l, c, pos, title) {
-    const sel = h("select", { "aria-label": "Who does " + (c.t || "this chore"), onchange: (e) => { c.pin = e.target.value === "" ? null : Number(e.target.value); save(); renderBoard(); renderEditor(); } },
-      h("option", { value: "" }, "Rotates · starts with " + cfg.kids[rotRank(l, pos) % n()]), cfg.kids.map((nm, k) => h("option", { value: String(k) }, "Always " + nm)));
-    sel.value = okKid(c.pin) ? String(c.pin) : "";
+  const redraw = () => { save(); renderBoard(); renderEditor(); };
+  function itemRow(g, job, it, pos) {
     return h("div", { class: "ch-edit" },
-      h("input", { type: "text", value: c.t, maxlength: "80", placeholder: "Describe the chore", "aria-label": title + " " + (pos + 1), "data-id": c.id,
-        onchange: (e) => { c.t = e.target.value.trim(); save(); renderBoard(); renderEditor(); } }),
-      sel,
-      h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (c.t || "this chore"), onclick: () => { cfg[l].splice(pos, 1); save(); renderBoard(); renderEditor(); } }, "×"));
+      h("input", { type: "text", value: it.t, maxlength: "80", placeholder: "Describe the chore", "aria-label": "Chore " + (pos + 1), "data-id": it.id,
+        onchange: (e) => { it.t = e.target.value.trim(); redraw(); } }),
+      g === "week" ? (() => {
+        const sel = h("select", { "aria-label": "When " + (it.t || "this chore") + " is done", onchange: (e) => { it.when = e.target.value; redraw(); } }, WHEN.map(([v, l]) => h("option", { value: v }, l)));
+        sel.value = it.when; return sel;
+      })() : null,
+      h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { job.items.splice(pos, 1); redraw(); } }, "×"));
+  }
+  function jobEditor(g, unit, j, now) {
+    const job = cfg[g].jobs[j], cur = jobHolder(g, j, now);
+    const who = h("select", { "aria-label": "Who has " + jobName(g, j) + " this " + unit,
+      onchange: (e) => { if (e.target.value !== "") { setHolder(g, j, Number(e.target.value), now); redraw(); } } },
+      cur < 0 ? h("option", { value: "" }, "Nobody") : null,
+      cfg.kids.map((nm, k) => { const o = jobOf(g, k, now); return h("option", { value: String(k) }, nm + (k === cur ? "" : o >= 0 ? " (trade with " + jobName(g, o) + ")" : " (sitting out)")); }));
+    who.value = cur < 0 ? "" : String(cur);
+    return h("div", { class: "ch-job", style: "--kc:" + (cur >= 0 ? KID_COLORS[cur % 8] : "var(--line)") },
+      h("div", { class: "ch-edit" },
+        h("label", { class: "slot", style: "flex:1 1 160px" }, "Job name", h("input", { type: "text", value: job.name, maxlength: "30", placeholder: jobName(g, j), onchange: (e) => { job.name = e.target.value.trim(); redraw(); } })),
+        h("label", { class: "slot", style: "flex:1 1 200px" }, "This " + unit, who)),
+      h("div", { class: "ch-list" }, job.items.map((it, pos) => itemRow(g, job, it, pos))),
+      h("div", { class: "ch-row" }, h("button", { class: "ch-btn", type: "button", onclick: () => { const id = newId(); job.items.push(g === "week" ? { id, t: "", when: "d" } : { id, t: "" }); lastAdded = id; redraw(); } }, "Add a chore"),
+        h("button", { class: "ch-btn", type: "button",
+          onclick: () => { if (!confirm("Remove " + jobName(g, j) + " and its chores?")) return; rebase(g); cfg[g].jobs.splice(j, 1); cfg[g].base = cfg[g].base.map((b) => b > j ? b - 1 : b === j ? -1 : b); fixBase(cfg[g], n()); redraw(); } }, "Remove " + jobName(g, j))));
   }
   function renderEditor() {
-    const ed = q("chEd"), N = n();
-    const kidsRow = h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:6px" }, "Kids, in the order the chores move (left to right)"),
-      h("div", { class: "grid" }, cfg.kids.map((nm, k) => h("label", { class: "slot" }, "Kid " + (k + 1),
-        h("input", { type: "text", value: nm, maxlength: "24", onchange: (e) => { cfg.kids[k] = e.target.value.trim() || "Kid " + (k + 1); save(); renderBoard(); renderEditor(); } })))),
+    const ed = q("chEd"), N = n(), now = new Date();
+    const kidsRow = h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:6px" }, "Names"),
+      h("div", { class: "grid" }, cfg.kids.map((nm, k) => h("label", { class: "slot" }, "Person " + (k + 1),
+        h("input", { type: "text", value: nm, maxlength: "24", onchange: (e) => { cfg.kids[k] = e.target.value.trim() || "Kid " + (k + 1); redraw(); } })))),
       h("div", { class: "ch-row", style: "margin-top:8px" },
-        h("button", { class: "ch-btn", type: "button", disabled: N >= 8, onclick: () => { cfg.kids.push("Kid " + (N + 1)); save(); renderBoard(); renderEditor(); } }, "Add a kid"),
-        h("button", { class: "ch-btn", type: "button", disabled: N <= 2, onclick: () => { cfg.kids.pop(); save(); renderBoard(); renderEditor(); } }, "Remove last kid")));
-    const lists = LISTS.map(([l, title, help]) =>
+        h("button", { class: "ch-btn", type: "button", disabled: N >= 8, onclick: () => { GROUPS.forEach(([g]) => { rebase(g); cfg[g].base.push(-1); }); cfg.kids.push("Kid " + (N + 1)); GROUPS.forEach(([g]) => fixBase(cfg[g], N + 1)); redraw(); } }, "Add a person"),
+        h("button", { class: "ch-btn", type: "button", disabled: N <= 2, onclick: () => { if (!confirm("Remove " + cfg.kids[N - 1] + "?")) return; GROUPS.forEach(([g]) => { rebase(g); cfg[g].base.pop(); }); cfg.kids.pop(); GROUPS.forEach(([g]) => fixBase(cfg[g], N - 1)); redraw(); } }, "Remove " + cfg.kids[N - 1])));
+    const groups = GROUPS.map(([g, title, unit]) =>
       h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:2px" }, title),
-        h("p", { style: "margin-bottom:6px" }, help + " A rotating chore moves one kid to the right each " + (l === "monthly" ? "month" : "week") + ". Pick “Always” to keep a chore with one kid."),
-        h("div", { class: "ch-list" }, cfg[l].map((c, pos) => choreEditRow(l, c, pos, title.replace(/s$/, "")))),
+        h("p", { style: "margin-bottom:8px" }, "Each " + unit + " every name moves one job to the right. Pick who has each job this " + unit + " and the rest follows; picking someone trades places with whoever had it." +
+          (g === "week" ? " A chore can be every day, on one day of the week, or once that week." : "")),
+        h("div", { class: "ch-list" }, cfg[g].jobs.map((_, j) => jobEditor(g, unit, j, now))),
         h("div", { class: "ch-row", style: "margin-top:8px" },
-          h("button", { class: "ch-btn", type: "button", onclick: () => { const id = newId(); cfg[l].push({ id, t: "", pin: null }); lastAdded = id; save(); renderBoard(); renderEditor(); } }, "Add a " + l + " chore"))));
-    const anchor = h("div", null,
-      h("label", { class: "slot" }, "Rotation start: the week when each rotating chore sits with the kid named beside it",
-        h("input", { type: "date", value: ymd(monday(parse(cfg.anchor))), onchange: (e) => { if (e.target.value) { cfg.anchor = ymd(monday(parse(e.target.value))); save(); renderBoard(); renderEditor(); } } })),
-      h("p", { style: "margin-top:6px" }, "Pick any day; it snaps to that week's Monday. Change it to line the rotation up with who really has which chore now."));
-    ed.replaceChildren(kidsRow, ...lists, anchor);
+          h("button", { class: "ch-btn", type: "button", disabled: cfg[g].jobs.length >= 12, onclick: () => { rebase(g); const id = newId(); cfg[g].jobs.push({ id: newId(), name: "", items: [g === "week" ? { id, t: "", when: "d" } : { id, t: "" }] }); fixBase(cfg[g], n()); lastAdded = id; redraw(); } }, "Add a " + unit + "ly job"))));
+    ed.replaceChildren(kidsRow, ...groups);
     if (lastAdded) { const el = ed.querySelector('input[data-id="' + lastAdded + '"]'); if (el) el.focus(); lastAdded = null; }
   }
 
