@@ -16,7 +16,7 @@
   // Yearly chores are different: one shared list, not assigned to anyone, ticked off once each sometime that year.
   const GROUPS = [["week", "Weekly jobs", "week"], ["month", "Monthly jobs", "month"]];
   // When a chore in a weekly job is due: every day, one day of the week (0 = Monday), or any time that week.
-  const WHEN = [["d", "Every day"], ...DAYS.map((d, i) => [String(i), d + "s"]), ["w", "Once that week"]];
+  const WHEN = [["d", "Every day"], ...DAYS.map((d, i) => [String(i), d + "s"]), ["w", "Once a week"]];
 
   // Generic starting point, laid out like a paper chore chart. Real names and chores are typed in the app and stay on the device.
   const item = (t, when) => ({ t, when });
@@ -454,7 +454,6 @@
     return jobHolder(g, j, date);
   }
   const checkKey = (g, it, date) => perKey(g === "month" ? "m" : it.when === "w" ? "w" : "d", date) + ":" + it.id;
-  const rank = (g, it) => g === "month" ? 3 : it.when === "d" ? 0 : it.when === "w" ? 2 : 1;
   const tagFor = (g, it, date) => g === "month" ? "Monthly · " + MONTHS[date.getMonth()] : it.when === "d" ? "Daily" : it.when === "w" ? "This week" : DAYS[Number(it.when)];
   function tasksFor(k, date) {
     const out = [];
@@ -472,7 +471,8 @@
       if (!applies(g, it, date) || itemHolder(g, j, it, date) !== k) return;
       out.push({ g, j, it, key: checkKey(g, it, date), tag: tagFor(g, it, date) });
     })));
-    return out.sort((a, b) => rank(a.g, a.it) - rank(b.g, b.it));
+    // Chores show in the order they have in the editor; monthly chores come after the weekly job's.
+    return out.sort((a, b) => (a.g === "month") - (b.g === "month"));
   }
 
   // ---------- parent PIN ----------
@@ -534,7 +534,7 @@
   }
 
   // ---------- screen ----------
-  let built = false, view = noon(new Date()), followToday = true, swap = null, punchOpen = "", riddleOpen = "", lastAdded = null, drawerOpen = false;
+  let built = false, view = noon(new Date()), followToday = true, swap = null, punchOpen = "", riddleOpen = "", lastAdded = null, lastMoved = null, drawerOpen = false;
   const root = () => document.getElementById("choresRoot");
   const q = (id) => document.getElementById(id);
 
@@ -626,9 +626,12 @@
 .ch-list { display: flex; flex-direction: column; gap: 8px; }
 .ch-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ch-edit input[type="text"] { flex: 1 1 220px; width: auto; }
-.ch-edit select { flex: 0 1 200px; width: auto; }
+.ch-edit select { flex: 1 1 100px; min-width: 0; width: auto; max-width: 220px; }
 .ch-edit .slot select, .ch-edit .slot input { flex: none; width: 100%; }
 .ch-x { min-width: 44px; padding: 0; font-size: 1.3rem; line-height: 1; border-radius: 22px; min-height: 44px; }
+.ch-tools { display: flex; gap: 4px; flex: none; margin-left: auto; }
+.ch-mv { font-size: 1.1rem; }
+.ch-mv:disabled { opacity: .35; }
 .ch-wxtab { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 20; writing-mode: vertical-rl; min-height: 96px; padding: 14px 8px; border-radius: 14px 0 0 14px; border-right: none; background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; letter-spacing: .08em; }
 .ch-back { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.4); }
 .ch-back[hidden] { display: none; }
@@ -763,7 +766,7 @@
   // One card per job, like a column on the paper chart: whose name is on it now, and its chores.
   function chartCards(g, date) {
     return cfg[g].jobs.map((job, j) => {
-      const k = jobHolder(g, j, date), items = job.items.filter((x) => x.t).sort((a, b) => rank(g, a) - rank(g, b));
+      const k = jobHolder(g, j, date), items = job.items.filter((x) => x.t);
       return h("div", { class: "ch-card", style: "--kc:" + (k >= 0 ? KID_COLORS[k % 8] : "var(--line)") },
         h("div", { class: "ch-cardhead" }, h("b", { style: k >= 0 ? kidInk(k) : "" }, k >= 0 ? cfg.kids[k] : "Nobody"), h("span", null, jobName(g, j) + (isPinned(g, j) ? " · every " + g : ""))),
         items.length ? h("ul", null, items.map((it) => {
@@ -824,7 +827,16 @@
         const sel = h("select", { "aria-label": "When " + (it.t || "this chore") + " is done", onchange: (e) => { it.when = e.target.value; redraw(); } }, WHEN.map(([v, l]) => h("option", { value: v }, l)));
         sel.value = it.when; return sel;
       })() : null,
-      h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { job.items.splice(pos, 1); redraw(); } }, "×"));
+      h("span", { class: "ch-tools" }, ...moveBtns(job.items, pos),
+        h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { job.items.splice(pos, 1); redraw(); } }, "×")));
+  }
+  // Up and down arrows that move a chore within its list. The kids' lists follow this order (monthly chores come last).
+  function moveBtns(list, pos) {
+    const it = list[pos], name = it.t || "this chore";
+    const mv = (d) => () => { list.splice(pos, 1); list.splice(pos + d, 0, it); lastMoved = [it.id, d]; redraw(); };
+    return [
+      h("button", { class: "ch-x ch-mv", type: "button", "data-mv": it.id + ":-1", disabled: pos === 0, "aria-label": "Move " + name + " up", onclick: mv(-1) }, "↑"),
+      h("button", { class: "ch-x ch-mv", type: "button", "data-mv": it.id + ":1", disabled: pos === list.length - 1, "aria-label": "Move " + name + " down", onclick: mv(1) }, "↓")];
   }
   function jobEditor(g, unit, j, now) {
     const job = cfg[g].jobs[j], cur = jobHolder(g, j, now), pinned = isPinned(g, j);
@@ -926,7 +938,8 @@
       h("p", { style: "margin-bottom:8px" }, "Things to get done sometime during the year. They aren't assigned to anyone: tick them off on the chart as they get done, and the list starts fresh each January."),
       h("div", { class: "ch-list" }, cfg.yearly.map((it, pos) => h("div", { class: "ch-edit" },
         h("input", { type: "text", value: it.t, maxlength: "80", placeholder: "Describe the chore", "aria-label": "Yearly chore " + (pos + 1), "data-id": it.id, onchange: (e) => { it.t = e.target.value.trim(); redraw(); } }),
-        h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { cfg.yearly.splice(pos, 1); redraw(); } }, "×")))),
+        h("span", { class: "ch-tools" }, ...moveBtns(cfg.yearly, pos),
+          h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { cfg.yearly.splice(pos, 1); redraw(); } }, "×"))))),
       h("div", { class: "ch-row", style: "margin-top:8px" },
         h("button", { class: "ch-btn", type: "button", disabled: cfg.yearly.length >= 40, onclick: () => { const id = newId(); cfg.yearly.push({ id, t: "" }); lastAdded = id; redraw(); } }, "Add a yearly chore")));
     // Every change saves as soon as you leave a field; this button just makes it feel finished: it saves whatever field
@@ -936,6 +949,11 @@
       h("button", { class: "ch-btn pri", type: "button", onpointerdown: (e) => { e.preventDefault(); saveAndLock(); }, onclick: saveAndLock }, "Save and lock"),
       h("span", { class: "ch-sub" }, "Changes save as you go."));
     ed.replaceChildren(doneBtn(true), kidsRow, ...groups, yearly, shareBox(), doneBtn(false));
+    if (lastMoved) {
+      // Keep focus on the arrow that was used, or the other one once the chore reaches the top or bottom.
+      const [id, d] = lastMoved, b = (x) => ed.querySelector('button[data-mv="' + id + ":" + x + '"]'), el = b(d);
+      (el && !el.disabled ? el : b(-d))?.focus(); lastMoved = null;
+    }
     if (lastAdded) { const el = ed.querySelector('input[data-id="' + lastAdded + '"]'); if (el) el.focus(); lastAdded = null; }
   }
 
