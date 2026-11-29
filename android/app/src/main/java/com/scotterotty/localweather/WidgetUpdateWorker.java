@@ -102,6 +102,7 @@ public class WidgetUpdateWorker extends Worker {
     /** Fetch and redraw. Used by WorkManager and by the alarm/tap receiver. Returns false on a network failure. */
     static boolean update(Context ctx) {
         WidgetRefreshReceiver.scheduleNext(ctx);   // keep the alarm chain going whatever happens below
+        AlertWorker.checkSoon(ctx);                 // alarms get through Battery Saver more often than WorkManager
         double[] loc = location(ctx);
         if (loc == null) {
             render(ctx, null, "Open the app once to set your location");
@@ -173,7 +174,7 @@ public class WidgetUpdateWorker extends Worker {
     }
 
     // ---------- data sources ----------
-    private static JSONObject get(String url) throws Exception {
+    static JSONObject get(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(15000);
