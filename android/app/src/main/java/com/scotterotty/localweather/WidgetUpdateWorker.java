@@ -168,7 +168,7 @@ public class WidgetUpdateWorker extends Worker {
         } catch (Exception e) { return "Current location"; }
     }
 
-    private static boolean celsius(Context ctx) {
+    static boolean celsius(Context ctx) {
         String u = ctx.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE).getString("lw.units", "F");
         return u != null && u.contains("C");
     }

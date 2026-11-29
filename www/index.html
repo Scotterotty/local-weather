@@ -297,6 +297,23 @@ footer .term { font-size: .8rem; }
 .alm-all > summary::after, .alm-sec > summary::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform .2s; }
 .alm-all[open] > summary::after, .alm-sec[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
 .alm-all > summary .label { margin: 0; }
+/* Earthquakes */
+.qk-list { display: grid; gap: 2px; }
+.qk-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
+.qk-row:first-child { border-top: 0; }
+.qk-txt { display: grid; gap: 2px; min-width: 0; }
+.qk-place { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qk-sub { color: var(--muted); font-size: .85rem; }
+.qk-mag { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 1rem var(--display); font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.qk-m1 { background: color-mix(in srgb, #e0a100 22%, transparent); }
+.qk-m2 { background: color-mix(in srgb, #e07000 30%, transparent); }
+.qk-m3, .qk-m4, .qk-m5 { background: #c62828; color: #fff; }
+.qk-felt { border-left: 4px solid #c62828; background: color-mix(in srgb, #c62828 9%, transparent); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.qk-felt .k { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #c62828; }
+.qk-felt p { margin: 6px 0 0; }
+.qk-felt .qk-head { font: 700 1.2rem/1.3 var(--display); margin-top: 4px; }
+.qk-tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, #e07000 22%, transparent); color: var(--fg); vertical-align: 1px; }
+.qk-count { font: 600 .8rem var(--body); color: var(--muted); margin-left: 6px; }
 .sky-line { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .sky-line b { color: var(--fg); font-weight: 600; }
 .sky-line svg { vertical-align: -3px; }
@@ -1427,7 +1444,10 @@ function openLook() {
     </div></section>
     ${NATIVE_APP && !CHORES_APP ? `<section class="look-sec"><h4>Alert notifications</h4><div class="chips">
       ${[["watches", "Watches and warnings"], ["all", "Everything, advisories too"], ["off", "Off"]].map(([id, l]) => chip(`data-alert-notify="${id}"`, l, alertNotify === id, true)).join("")}
-    </div><p class="sub-h">Your phone gets a notification when the National Weather Service issues an alert for where you are. Checked about every 15 minutes. ${termBtn("alerts", "What's the difference?")} If none ever arrive, allow them in your phone's Settings › Apps › Sunnyloha › Notifications.</p></section>` : ""}
+    </div><p class="sub-h">Your phone gets a notification when the National Weather Service issues an alert for where you are. Checked about every 15 minutes. ${termBtn("alerts", "What's the difference?")} If none ever arrive, allow them in your phone's Settings › Apps › Sunnyloha › Notifications.</p></section>
+    <section class="look-sec"><h4>Earthquake notifications</h4><div class="chips">
+      ${[["felt", "Ones you'd likely feel"], ["strong", "Strong ones only"], ["off", "Off"]].map(([id, l]) => chip(`data-quake-notify="${id}"`, l, quakeNotify === id, true)).join("")}
+    </div><p class="sub-h">A notification right after a quake, usually within a few minutes, from the USGS. "Likely feel" means about ${termBtn("magnitude", "magnitude")} 3.5 or more within 60 miles, or bigger ones farther away. "Strong" means 5 or more. For seconds of warning before shaking, keep Android's own ${termBtn("shakealert", "Earthquake Alerts")} on.</p></section>` : ""}
     <p class="sub-h" style="margin:0;color:var(--muted);font-size:.82rem">Look: the same colors and fonts as Flaw Patrol.</p>
     <section class="look-sec"><h4>Style</h4><div class="chips">
       ${STYLES.map((x) => chip(`data-look-style="${x.id}" title="${x.sub}"`, x.label, look.style === x.id, true)).join("")}
@@ -1458,6 +1478,11 @@ function openLook() {
   $("explainBody").querySelectorAll("[data-alert-notify]").forEach((b) => (b.onclick = () => {
     alertNotify = b.dataset.alertNotify;
     window.Capacitor?.Plugins?.Preferences?.set({ key: "lw.alertNotify", value: alertNotify }).catch(() => {});
+    openLook();
+  }));
+  $("explainBody").querySelectorAll("[data-quake-notify]").forEach((b) => (b.onclick = () => {
+    quakeNotify = b.dataset.quakeNotify;
+    window.Capacitor?.Plugins?.Preferences?.set({ key: "lw.quakeNotify", value: quakeNotify }).catch(() => {});
     openLook();
   }));
   $("explainBody").querySelectorAll("[data-look-style]").forEach((b) => (b.onclick = () => saveLook({ style: b.dataset.lookStyle })));
@@ -1573,6 +1598,7 @@ function render() {
   </section>
 
   <div id="radarSlot"></div>
+  <div id="quakesSlot"></div>
   <div id="favSlot"></div>
   <div id="wordSlot"></div>
   <div id="skySlot"></div>
@@ -1585,6 +1611,7 @@ function render() {
   if (typeof mountSky === "function") mountSky();
   if (typeof mountSoundtrack === "function") mountSoundtrack();
   if (typeof mountAlmanac === "function") mountAlmanac();
+  if (typeof mountQuakes === "function") mountQuakes();
   renderTonight();
   setTab(currentTab(), false);
   if (typeof refreshChoresWeather === "function") refreshChoresWeather();
@@ -1674,6 +1701,8 @@ async function load() {
 // Android app: weather alert notifications ("watches" = watches and warnings, "all", "off"). Read by AlertWorker.java.
 let alertNotify = "watches";
 window.Capacitor?.Plugins?.Preferences?.get({ key: "lw.alertNotify" }).then((r) => { if (r?.value) alertNotify = r.value; }).catch(() => {});
+let quakeNotify = "felt";
+window.Capacitor?.Plugins?.Preferences?.get({ key: "lw.quakeNotify" }).then((r) => { if (r?.value) quakeNotify = r.value; }).catch(() => {});
 
 // In the Android app, share location and units with the home-screen widget.
 function shareWithWidget() {
@@ -1842,6 +1871,7 @@ reviveCache();
 locate();
 </script>
 <script src="almanac.js?v=__V__"></script>
+<script src="quakes.js?v=__V__"></script>
 <script src="vendor/astronomy/astronomy.browser.min.js?v=2.1.19"></script>
 <script src="vendor/satellite/satellite.min.js?v=5.0.0"></script>
 <script src="sky.js?v=__V__"></script>

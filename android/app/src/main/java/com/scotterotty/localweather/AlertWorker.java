@@ -41,6 +41,10 @@ import java.util.concurrent.TimeUnit;
  * Checks every 15 minutes (and whenever the widget refreshes), and notifies once per alert. An update that only
  * extends or rewords an alert you already saw stays quiet; a watch that becomes a warning notifies again.
  * Setting "lw.alertNotify" (written by the web app's Settings): "off", "watches" (default: watches and warnings) or "all".
+ *
+ * Also notifies right after an earthquake you'd likely feel, from the USGS catalog (see checkQuakes). That isn't early
+ * warning: ShakeAlert reaches phones only through Android's own Earthquake Alerts. Setting "lw.quakeNotify":
+ * "felt" (default), "strong" (magnitude 5+) or "off".
  */
 public class AlertWorker extends Worker {
     private static final String PERIODIC = "lw-alerts-periodic";
@@ -49,6 +53,7 @@ public class AlertWorker extends Worker {
     private static final String STATE = "lw-alerts";
     static final String CH_WARN = "alerts_warnings";
     static final String CH_OTHER = "alerts_watches";
+    static final String CH_QUAKE = "earthquakes";
     private static final String ASKED = "askedPermission";
 
     public AlertWorker(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -60,8 +65,22 @@ public class AlertWorker extends Worker {
         return v == null ? "watches" : v;
     }
 
+    static String quakeSetting(Context ctx) {
+        String v = ctx.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE).getString("lw.quakeNotify", "felt");
+        return v == null ? "felt" : v;
+    }
+
+    private static boolean isWeatherApp(Context ctx) {
+        return "com.scotterotty.localweather".equals(ctx.getPackageName());
+    }
+
+    static boolean alertsOn(Context ctx) { return isWeatherApp(ctx) && !"off".equals(setting(ctx)); }
+
+    static boolean quakesOn(Context ctx) { return isWeatherApp(ctx) && !"off".equals(quakeSetting(ctx)); }
+
+    /** True when either weather alerts or earthquake notifications are on; the background check runs for both. */
     static boolean enabled(Context ctx) {
-        return "com.scotterotty.localweather".equals(ctx.getPackageName()) && !"off".equals(setting(ctx));
+        return alertsOn(ctx) || quakesOn(ctx);
     }
 
     private static Constraints net() {
@@ -100,12 +119,12 @@ public class AlertWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        try {
-            check(getApplicationContext());
-            return Result.success();
-        } catch (Exception e) {
-            return getRunAttemptCount() >= 2 ? Result.success() : Result.retry();
-        }
+        // The two checks are independent: one failing (NWS is US-only) mustn't stop the other.
+        boolean failed = false;
+        try { check(getApplicationContext()); } catch (Exception e) { failed = true; }
+        try { checkQuakes(getApplicationContext()); } catch (Exception e) { failed = true; }
+        if (!failed) return Result.success();
+        return getRunAttemptCount() >= 2 ? Result.success() : Result.retry();
     }
 
     /** 3 = warning, 2 = watch, 1 = advisory, 0 = statements and everything else. */
@@ -128,7 +147,7 @@ public class AlertWorker extends Worker {
     }
 
     static void check(Context ctx) throws Exception {
-        if (!enabled(ctx)) return;
+        if (!alertsOn(ctx)) return;
         double[] loc = WidgetUpdateWorker.location(ctx);
         if (loc == null) return;
         int min = "all".equals(setting(ctx)) ? 0 : 2;
@@ -194,8 +213,127 @@ public class AlertWorker extends Worker {
         w.setDescription("National Weather Service warnings for where you are: it's happening or about to");
         NotificationChannel o = new NotificationChannel(CH_OTHER, "Watches and advisories", NotificationManager.IMPORTANCE_DEFAULT);
         o.setDescription("National Weather Service watches (be ready) and advisories (be careful) for where you are");
+        NotificationChannel q = new NotificationChannel(CH_QUAKE, "Earthquakes", NotificationManager.IMPORTANCE_HIGH);
+        q.setDescription("Right after an earthquake you'd likely feel where you are, from the USGS. Not early warning: that comes from Android's own Earthquake Alerts");
         nm.createNotificationChannel(w);
         nm.createNotificationChannel(o);
+        nm.createNotificationChannel(q);
+    }
+
+    // ---------- earthquakes ----------
+
+    static double distKm(double lat1, double lon1, double lat2, double lon2) {
+        double r = Math.PI / 180, dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r;
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 6371 * 2 * Math.asin(Math.sqrt(a));
+    }
+
+    static String direction(double lat1, double lon1, double lat2, double lon2) {
+        double r = Math.PI / 180;
+        double y = Math.sin((lon2 - lon1) * r) * Math.cos(lat2 * r);
+        double x = Math.cos(lat1 * r) * Math.sin(lat2 * r) - Math.sin(lat1 * r) * Math.cos(lat2 * r) * Math.cos((lon2 - lon1) * r);
+        double deg = (Math.atan2(y, x) / r + 360) % 360;
+        return new String[]{"N", "NE", "E", "SE", "S", "SW", "W", "NW"}[(int) Math.round(deg / 45) % 8];
+    }
+
+    /** Would people here likely feel it? Same rule as the app's "Felt nearby". "strong" = magnitude 5+ you'd feel. */
+    static boolean worthNotifying(String setting, double mag, double km) {
+        boolean felt = (mag >= 3.5 && km <= 100) || (mag >= 4.5 && km <= 250) || (mag >= 6 && km <= 500);
+        if ("strong".equals(setting)) return mag >= 5 && felt;
+        return felt;
+    }
+
+    /** The same plain words as the app's magnitude scale. */
+    static String quakeMeaning(double mag) {
+        if (mag < 4) return "Often felt nearby, like a big truck rumbling past.";
+        if (mag < 5) return "Felt by most people around. Rattles windows and dishes, little or no damage.";
+        if (mag < 6) return "Strong. Can knock things off shelves and damage weaker buildings.";
+        if (mag < 7) return "Very strong. Damage across a city-sized area.";
+        return "Major. Serious damage over a wide region.";
+    }
+
+    static void checkQuakes(Context ctx) throws Exception {
+        if (!quakesOn(ctx)) return;
+        double[] loc = WidgetUpdateWorker.location(ctx);
+        if (loc == null) return;
+        String setting = quakeSetting(ctx);
+        long now = System.currentTimeMillis();
+        SimpleDateFormat isoFmt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+        isoFmt.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        String since = isoFmt.format(new Date(now - 3 * 3600_000L));
+        JSONArray feats = WidgetUpdateWorker.get(String.format(Locale.US,
+            "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=%.3f&longitude=%.3f&maxradiuskm=500&minmagnitude=3.5&orderby=time&starttime=%s",
+            loc[0], loc[1], since)).getJSONArray("features");
+
+        SharedPreferences st = ctx.getSharedPreferences(STATE, Context.MODE_PRIVATE);
+        JSONObject seen = new JSONObject(st.getString("quakesSeen", "{}"));   // event id -> time
+        boolean first = !st.contains("quakesSeen");
+        ensureChannels(ctx);
+        for (int i = 0; i < feats.length(); i++) {
+            JSONObject f = feats.getJSONObject(i);
+            JSONObject p = f.optJSONObject("properties");
+            JSONObject g = f.optJSONObject("geometry");
+            JSONArray c = g == null ? null : g.optJSONArray("coordinates");
+            String id = f.optString("id", "");
+            if (p == null || c == null || c.length() < 2 || id.isEmpty() || seen.has(id)) continue;
+            long time = p.optLong("time", 0);
+            seen.put(id, time);
+            // Only fresh ones: nothing older than 2 hours, and nothing from before the very first check.
+            if (first || now - time > 2 * 3600_000L) continue;
+            if ("deleted".equals(p.optString("status")) || p.isNull("mag")) continue;
+            double mag = p.optDouble("mag", 0), qlon = c.getDouble(0), qlat = c.getDouble(1);
+            double km = distKm(loc[0], loc[1], qlat, qlon);
+            if (!worthNotifying(setting, mag, km)) continue;
+            notifyQuake(ctx, p, id, mag, km, direction(loc[0], loc[1], qlat, qlon), c.length() > 2 ? c.optDouble(2, -1) : -1);
+        }
+        // Forget anything older than a day.
+        JSONObject keep = new JSONObject();
+        for (Iterator<String> it = seen.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (now - seen.optLong(k, 0) < 86_400_000L) keep.put(k, seen.optLong(k, 0));
+        }
+        st.edit().putString("quakesSeen", keep.toString()).apply();
+    }
+
+    private static void notifyQuake(Context ctx, JSONObject p, String id, double mag, double km, String dir, double depthKm) {
+        if (Build.VERSION.SDK_INT >= 33
+            && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        boolean metric = WidgetUpdateWorker.celsius(ctx);
+        String dist = metric ? Math.max(1, Math.round(km)) + " km" : Math.max(1, Math.round(km / 1.609344)) + " mi";
+        String mags = String.format(Locale.US, "%.1f", mag);
+        String time = new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date(p.optLong("time", 0)));
+        String place = p.isNull("place") ? "" : p.optString("place", "");
+        String title = "Magnitude " + mags + " earthquake, " + dist + " " + dir + " of you";
+        String mean = quakeMeaning(mag);
+        StringBuilder big = new StringBuilder();
+        big.append(place.isEmpty() ? "" : place + " · ").append(time);
+        if (depthKm >= 0) big.append(" · ").append(metric ? Math.round(depthKm) + " km" : Math.round(depthKm / 1.609344) + " mi").append(" deep");
+        big.append("\n\n").append(mean);
+        if (mag >= 4) big.append("\n\nSmaller aftershocks often follow. If shaking starts: drop, cover and hold on.");
+        if (p.optInt("tsunami", 0) == 1) big.append("\n\nIt was in or near the ocean: check tsunami.gov for any tsunami message.");
+
+        String url = p.isNull("url") ? "" : p.optString("url", "");
+        Intent open = url.isEmpty()
+            ? new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        int nid = 5000 + (id.hashCode() & 0xfff);
+        PendingIntent pi = PendingIntent.getActivity(ctx, nid, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent app = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent appPi = PendingIntent.getActivity(ctx, 8, app, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CH_QUAKE)
+            .setSmallIcon(R.drawable.ic_stat_alert)
+            .setContentTitle(title)
+            .setContentText(mean)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(big.toString()))
+            .setSubText("USGS")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setContentIntent(appPi)
+            .setAutoCancel(true);
+        if (!url.isEmpty()) b.addAction(0, "USGS details", pi);
+        try {
+            NotificationManagerCompat.from(ctx).notify(nid, b.build());
+        } catch (SecurityException ignored) { }
     }
 
     private static String until(String iso) {
