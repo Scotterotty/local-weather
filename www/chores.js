@@ -358,6 +358,10 @@
     const kids = Array.isArray(c.kids) && c.kids.length >= 2 ? c.kids.map(String).slice(0, 8) : DEF.kids.slice();
     if (c.kids && c.v !== 2) c = migrate(Object.assign({}, c, { kids }));
     const out = { v: 2, kids };
+    // The order people are listed in on the board. Only how they're shown: each person keeps their place in the
+    // rotation, their chores and their color.
+    const ord = Array.isArray(c.order) ? c.order.map(Number) : [];
+    out.order = ord.length === kids.length && kids.every((_, k) => ord.includes(k)) ? ord : kids.map((_, k) => k);
     GROUPS.forEach(([g]) => { out[g] = normGroup(c[g], g, kids.length, DEF[g]); });
     // Earlier versions kept yearly chores as jobs that rotated; now they're one list nobody is assigned to.
     const yearly = Array.isArray(c.yearly) ? c.yearly : c.year && Array.isArray(c.year.jobs) ? c.year.jobs.flatMap((j) => (j && j.items) || []) : DEF.yearly;
@@ -389,7 +393,8 @@
         const d = addDays(start, i);
         days[ymd(d)] = cfg.kids.map((_, k) => tasksFor(k, d).map((x) => ({ t: x.it.t, tag: x.tag, done: !!checks[x.key] })));
       }
-      const data = { v: 1, saved: Date.now(), kids: cfg.kids.map((nm, k) => ({ n: nm, c: KID_COLORS[k % 8] })), days };
+      // kids and days stay in person order (a widget set to one person remembers their number); order is how the board lists them.
+      const data = { v: 1, saved: Date.now(), kids: cfg.kids.map((nm, k) => ({ n: nm, c: KID_COLORS[k % 8] })), order: cfg.order, days };
       prefs.set({ key: "lw.choresWidget", value: JSON.stringify(data) }).catch(() => {});
     });
   }
@@ -629,6 +634,8 @@
 .ch-edit select { flex: 1 1 100px; min-width: 0; width: auto; max-width: 220px; }
 .ch-edit .slot select, .ch-edit .slot input { flex: none; width: 100%; }
 .ch-x { min-width: 44px; padding: 0; font-size: 1.3rem; line-height: 1; border-radius: 22px; min-height: 44px; }
+.ch-edit.ch-name { flex-wrap: nowrap; }
+.ch-edit.ch-name input[type="text"] { flex: 1 1 0; min-width: 0; }
 .ch-tools { display: flex; gap: 4px; flex: none; margin-left: auto; }
 .ch-mv { font-size: 1.1rem; }
 .ch-mv:disabled { opacity: .35; }
@@ -739,7 +746,7 @@
     const applied = itemScopes(g, it).map((s) => perKey(s, on) + ":" + it.id).filter((k) => okKid(ovr[k]));
     return h("div", { class: "ch-swapmenu" },
       h("div", { class: "ch-lab" }, "Give “" + it.t + "” to"),
-      h("div", { class: "ch-row" }, cfg.kids.map((nm, k) => h("button", { class: "ch-kidbtn", type: "button", style: "--kc:" + KID_COLORS[k % 8] + ";--kc-ink:color-mix(in srgb," + KID_COLORS[k % 8] + " 50%,var(--fg))",
+      h("div", { class: "ch-row" }, cfg.order.map((k) => [cfg.kids[k], k]).map(([nm, k]) => h("button", { class: "ch-kidbtn", type: "button", style: "--kc:" + KID_COLORS[k % 8] + ";--kc-ink:color-mix(in srgb," + KID_COLORS[k % 8] + " 50%,var(--fg))",
         "aria-pressed": k === cur ? "true" : "false", disabled: k === cur,
         onclick: () => { const key = perKey(swap.scope, on) + ":" + it.id; swap = null; setOverride(key, k); } }, nm))),
       scopes.length > 1
@@ -803,7 +810,8 @@
       return h("button", { class: "ch-day" + (ymd(d) === ymd(today) ? " today" : ""), type: "button", "aria-pressed": ymd(d) === vk ? "true" : "false",
         onclick: () => { view = d; followToday = ymd(d) === ymd(new Date()); renderBoard(); } }, nm, h("small", null, MON[d.getMonth()] + " " + d.getDate()));
     }));
-    q("chKids").replaceChildren(...cfg.kids.map((name, k) => {
+    q("chKids").replaceChildren(...cfg.order.map((k) => {
+      const name = cfg.kids[k];
       const tasks = tasksFor(k, view), done = tasks.filter((x) => checks[x.key]).length, j = jobOf("week", k, view);
       return h("section", { class: "panel ch-kid" + (tasks.length && done === tasks.length ? " alldone" : ""), style: "--kc:" + KID_COLORS[k % 8] },
         h("h3", null, name, h("span", null, tasks.length ? (done === tasks.length ? "All done" : done + " of " + tasks.length) : "Nothing today")),
@@ -831,12 +839,12 @@
         h("button", { class: "ch-x", type: "button", "aria-label": "Remove " + (it.t || "this chore"), onclick: () => { job.items.splice(pos, 1); redraw(); } }, "×")));
   }
   // Up and down arrows that move a chore within its list. The kids' lists follow this order (monthly chores come last).
-  function moveBtns(list, pos) {
-    const it = list[pos], name = it.t || "this chore";
-    const mv = (d) => () => { list.splice(pos, 1); list.splice(pos + d, 0, it); lastMoved = [it.id, d]; redraw(); };
+  function moveBtns(list, pos, label) {
+    const it = list[pos], name = label || it.t || "this chore", mid = typeof it === "object" ? it.id : "p" + it;
+    const mv = (d) => () => { list.splice(pos, 1); list.splice(pos + d, 0, it); lastMoved = [mid, d]; redraw(); };
     return [
-      h("button", { class: "ch-x ch-mv", type: "button", "data-mv": it.id + ":-1", disabled: pos === 0, "aria-label": "Move " + name + " up", onclick: mv(-1) }, "↑"),
-      h("button", { class: "ch-x ch-mv", type: "button", "data-mv": it.id + ":1", disabled: pos === list.length - 1, "aria-label": "Move " + name + " down", onclick: mv(1) }, "↓")];
+      h("button", { class: "ch-x ch-mv", type: "button", "data-mv": mid + ":-1", disabled: pos === 0, "aria-label": "Move " + name + " up", onclick: mv(-1) }, "↑"),
+      h("button", { class: "ch-x ch-mv", type: "button", "data-mv": mid + ":1", disabled: pos === list.length - 1, "aria-label": "Move " + name + " down", onclick: mv(1) }, "↓")];
   }
   function jobEditor(g, unit, j, now) {
     const job = cfg[g].jobs[j], cur = jobHolder(g, j, now), pinned = isPinned(g, j);
@@ -850,8 +858,8 @@
         redraw();
       } },
       cur < 0 ? h("option", { value: "" }, "Nobody") : null,
-      cfg.kids.map((nm, k) => {
-        const pe = pinnedElsewhere(k), o = jobOf(g, k, now);
+      cfg.order.map((k) => {
+        const nm = cfg.kids[k], pe = pinnedElsewhere(k), o = jobOf(g, k, now);
         if (pe >= 0) return h("option", { value: String(k), disabled: true }, nm + " (stays on " + jobName(g, pe) + ")");
         return h("option", { value: String(k) }, nm + (k === cur ? "" : pinned ? "" : o >= 0 ? " (trade with " + jobName(g, o) + ")" : " (sitting out)"));
       }));
@@ -922,11 +930,13 @@
   function renderEditor() {
     const ed = q("chEd"), N = n(), now = new Date();
     const kidsRow = h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:6px" }, "Names"),
-      h("div", { class: "grid" }, cfg.kids.map((nm, k) => h("label", { class: "slot" }, "Person " + (k + 1),
-        h("input", { type: "text", value: nm, maxlength: "24", onchange: (e) => { cfg.kids[k] = e.target.value.trim() || "Kid " + (k + 1); redraw(); } })))),
+      h("p", { style: "margin-bottom:8px" }, "Use the arrows to change the order people are listed in. Everyone keeps their chores."),
+      h("div", { class: "ch-list" }, cfg.order.map((k, pos) => h("div", { class: "ch-edit ch-name" },
+        h("input", { type: "text", value: cfg.kids[k], maxlength: "24", "aria-label": "Name " + (pos + 1), onchange: (e) => { cfg.kids[k] = e.target.value.trim() || "Kid " + (k + 1); redraw(); } }),
+        h("span", { class: "ch-tools" }, ...moveBtns(cfg.order, pos, cfg.kids[k]))))),
       h("div", { class: "ch-row", style: "margin-top:8px" },
-        h("button", { class: "ch-btn", type: "button", disabled: N >= 8, onclick: () => { restructure(null, () => { cfg.kids.push("Kid " + (N + 1)); }); redraw(); } }, "Add a person"),
-        h("button", { class: "ch-btn", type: "button", disabled: N <= 2, onclick: () => { if (!confirm("Remove " + cfg.kids[N - 1] + "?")) return; restructure(null, () => { cfg.kids.pop(); }); redraw(); } }, "Remove " + cfg.kids[N - 1])));
+        h("button", { class: "ch-btn", type: "button", disabled: N >= 8, onclick: () => { restructure(null, () => { cfg.kids.push("Kid " + (N + 1)); cfg.order.push(N); }); redraw(); } }, "Add a person"),
+        h("button", { class: "ch-btn", type: "button", disabled: N <= 2, onclick: () => { if (!confirm("Remove " + cfg.kids[N - 1] + "?")) return; restructure(null, () => { cfg.kids.pop(); cfg.order = cfg.order.filter((k) => k !== N - 1); }); redraw(); } }, "Remove " + cfg.kids[N - 1])));
     const groups = GROUPS.map(([g, title, unit]) =>
       h("div", null, h("div", { class: "title ch-sub", style: "margin-bottom:2px" }, title),
         h("p", { style: "margin-bottom:8px" }, "Each " + unit + " every name moves one job to the right. Pick who has each job this " + unit + " and the rest follows; picking someone trades places with whoever had it. Tick “Stays with” to keep a job with one person: that job and that person are skipped when the names move." +

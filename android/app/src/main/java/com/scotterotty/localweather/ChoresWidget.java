@@ -111,7 +111,12 @@ public class ChoresWidget extends AppWidgetProvider {
                 body = sb;
             } else {
                 SpannableStringBuilder sb = new SpannableStringBuilder();
-                for (int k = 0; k < kids.length() && k < day.length(); k++) {
+                // People in the order the board lists them (the page sends "order"; older data has none).
+                JSONArray order = data.optJSONArray("order");
+                boolean useOrder = order != null && order.length() == kids.length();
+                for (int pos = 0; pos < kids.length(); pos++) {
+                    int k = useOrder ? order.optInt(pos, pos) : pos;
+                    if (k < 0 || k >= kids.length() || k >= day.length()) continue;
                     JSONObject kid = kids.getJSONObject(k);
                     JSONArray tasks = day.optJSONArray(k);
                     int done = 0, total = tasks == null ? 0 : tasks.length();
