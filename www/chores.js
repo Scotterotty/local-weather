@@ -651,6 +651,24 @@ body.ch-app .ch-tabs button { max-width: none; }
 .ch-card li { margin: 3px 0; overflow-wrap: anywhere; }
 .ch-card p { margin: 0; }
 .ch-when { font-weight: 700; }
+.ch-cardhead { align-items: center; }
+.ch-cardhead > div { display: flex; flex-direction: column; }
+.ch-ring { width: 40px; height: 40px; flex: none; color: var(--fg); }
+.ch-dhead { display: flex; justify-content: flex-end; gap: 5px; font: 700 .6rem var(--body); color: var(--muted); margin: 0 0 2px; }
+.ch-dhead span { width: 12px; text-align: center; }
+.ch-card ul { list-style: none; padding: 0; }
+.ch-card li { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 4px 0; }
+.ch-card li .t { min-width: 0; }
+.ch-card li.done .t { color: var(--muted); }
+.ch-dots { display: flex; gap: 5px; flex: none; }
+.ch-dots i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--kc) 45%, var(--line)); display: block; box-sizing: border-box; }
+.ch-dots i.on { background: var(--kc); border-color: var(--kc); }
+.ch-dots i.x { border-color: transparent; }
+.ch-dots i.miss { border: 1.5px dashed var(--warm, #c2410c); }
+.ch-dots i.today { outline: 2px solid var(--fg); outline-offset: 1px; }
+.ch-dots.week i { width: 114px; border-radius: 6px; }
+.ch-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ch-card.full { background: color-mix(in srgb, var(--kc) 10%, var(--bg)); }
 .ch-task .tag.late { color: var(--warm, #c2410c); }
 .ch-done { align-items: center; padding-top: 6px; }
 .ch-done.top { padding-top: 0; }
@@ -716,7 +734,7 @@ body.ch-app .ch-tabs button { max-width: none; }
     ["fun", "Fun", '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 14.5s1.2 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
     ["weather", "Weather", '<path d="M7 17.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.25 3.25 0 0 0 7 17.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>']];
   const isChoresApp = () => typeof CHORES_APP !== "undefined" && CHORES_APP;
-  const svg = (paths, cls) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"); e.setAttribute("viewBox", "0 0 24 24"); e.setAttribute("aria-hidden", "true"); if (cls) e.setAttribute("class", cls); e.innerHTML = paths; return e; };
+  function svg(paths, cls) { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"); e.setAttribute("viewBox", "0 0 24 24"); e.setAttribute("aria-hidden", "true"); if (cls) e.setAttribute("class", cls); e.innerHTML = paths; return e; }
   const ICON_PREV = '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
   const ICON_NEXT = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
   const ICON_SWAP = '<path d="M7 7h12l-3-3M17 17H5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -848,15 +866,52 @@ body.ch-app .ch-tabs button { max-width: none; }
   const kidInk = (k) => "color:color-mix(in srgb," + KID_COLORS[k % 8] + " 50%,var(--fg))";
   const whenLabel = (g, it) => g !== "week" ? "" : it.when === "d" ? "Daily" : it.when === "w" ? "Weekly" : DAYS[Number(it.when)];
   // One card per job, like a column on the paper chart: whose name is on it now, and its chores.
+  // Progress on the chart. Weekly jobs: seven day dots per chore (filled when done, dashed orange when the day went by
+  // without it, a ring on today); a chore for one day has one dot on its day, and a once-a-week chore has a bar across
+  // the week. Monthly jobs: one dot per chore. Each card has a ring with how much of the week (or month) is done.
+  function itemDots(g, it, date) {
+    const today = noon(new Date()), tk = ymd(today), dots = [];
+    if (g === "month") { const on = !!checks[checkKey(g, it, date)]; return { dots: [on ? "on" : ""], done: on ? 1 : 0, total: 1, kind: "one" }; }
+    const mon = monday(date);
+    if (it.when === "w") { const on = !!checks[checkKey(g, it, mon)]; return { dots: [on ? "on" : ymd(addDays(mon, 6)) < tk ? "miss" : ""], done: on ? 1 : 0, total: 1, kind: "week" }; }
+    let done = 0, total = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(mon, i), dk = ymd(d);
+      if (it.when !== "d" && Number(it.when) !== i) { dots.push("x"); continue; }
+      const on = !!checks[checkKey(g, it, d)];
+      total++; if (on) done++;
+      dots.push((on ? "on" : dk < tk ? "miss" : "") + (dk === tk ? " today" : ""));
+    }
+    return { dots, done, total, kind: "days" };
+  }
+  function progressRing(frac, k) {
+    const r = 15, C = 2 * Math.PI * r, pct = Math.round(frac * 100);
+    const e = svg('<circle cx="20" cy="20" r="' + r + '" fill="none" stroke="var(--line)" stroke-width="4.5"/>' +
+      (frac > 0 ? '<circle cx="20" cy="20" r="' + r + '" fill="none" stroke="' + KID_COLORS[k % 8] + '" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="' + (C * frac).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 20 20)"/>' : "") +
+      (pct === 100 ? '<path d="M13.5 20.5l4 4 9-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+        : '<text x="20" y="24" text-anchor="middle" font-size="10.5" font-weight="800" fill="currentColor">' + pct + '%</text>'), "ch-ring");
+    e.setAttribute("viewBox", "0 0 40 40"); e.setAttribute("role", "img"); e.removeAttribute("aria-hidden"); e.setAttribute("aria-label", pct + "% done");
+    return e;
+  }
   function chartCards(g, date) {
     return cfg[g].jobs.map((job, j) => {
       const k = jobHolder(g, j, date), items = job.items.filter((x) => x.t);
-      return h("div", { class: "ch-card", style: "--kc:" + (k >= 0 ? KID_COLORS[k % 8] : "var(--line)") },
-        h("div", { class: "ch-cardhead" }, h("b", { style: k >= 0 ? kidInk(k) : "" }, k >= 0 ? cfg.kids[k] : "Nobody"), h("span", null, jobName(g, j) + (isPinned(g, j) ? " · every " + g : ""))),
-        items.length ? h("ul", null, items.map((it) => {
+      const rows = items.map((it) => ({ it, p: itemDots(g, it, date) }));
+      const done = rows.reduce((a, r) => a + r.p.done, 0), total = rows.reduce((a, r) => a + r.p.total, 0);
+      const dotEl = (c, label) => h("i", { class: c, title: label });
+      return h("div", { class: "ch-card" + (total && done === total ? " full" : ""), style: "--kc:" + (k >= 0 ? KID_COLORS[k % 8] : "var(--line)") },
+        h("div", { class: "ch-cardhead" },
+          h("div", null, h("b", { style: k >= 0 ? kidInk(k) : "" }, k >= 0 ? cfg.kids[k] : "Nobody"), h("span", null, jobName(g, j) + (isPinned(g, j) ? " · every " + g : ""))),
+          total && k >= 0 ? progressRing(done / total, k) : null),
+        g === "week" && items.length ? h("div", { class: "ch-dhead", "aria-hidden": "true" }, ...DOW.map((d) => h("span", null, d.slice(0, 1)))) : null,
+        items.length ? h("ul", null, rows.map(({ it, p }) => {
           const who = itemHolder(g, j, it, date, true);
-          return h("li", null, whenLabel(g, it) ? h("span", { class: "ch-when" }, whenLabel(g, it) + ": ") : null, it.t,
-            who !== k && who >= 0 ? h("span", { class: "ch-sub" }, " → " + cfg.kids[who]) : null);
+          const lab = whenLabel(g, it) + (p.total ? ": " + p.done + " of " + p.total + " done" : "");
+          return h("li", { class: p.total && p.done === p.total ? "done" : "" },
+            h("span", { class: "t" }, it.t, who !== k && who >= 0 ? h("span", { class: "ch-sub" }, " → " + cfg.kids[who]) : null,
+              h("span", { class: "ch-vh" }, " (" + lab + ")")),
+            h("span", { class: "ch-dots " + p.kind, "aria-hidden": "true" },
+              p.kind === "days" ? p.dots.map((c, i) => dotEl(c, DAYS[i])) : dotEl(p.dots[0], p.kind === "week" ? "Once this week" : "This month")));
         })) : h("p", { class: "ch-sub" }, "No chores yet"));
     });
   }
