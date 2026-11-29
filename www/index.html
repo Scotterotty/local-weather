@@ -1425,6 +1425,9 @@ function openLook() {
     <section class="look-sec"><h4>Units</h4><div class="chips">
       ${[["F", "°F, mph, inches"], ["C", "°C, km/h, mm"]].map(([id, l]) => chip(`data-units="${id}"`, l, units === id, true)).join("")}
     </div></section>
+    ${NATIVE_APP && !CHORES_APP ? `<section class="look-sec"><h4>Alert notifications</h4><div class="chips">
+      ${[["watches", "Watches and warnings"], ["all", "Everything, advisories too"], ["off", "Off"]].map(([id, l]) => chip(`data-alert-notify="${id}"`, l, alertNotify === id, true)).join("")}
+    </div><p class="sub-h">Your phone gets a notification when the National Weather Service issues an alert for where you are. Checked about every 15 minutes. ${termBtn("alerts", "What's the difference?")} If none ever arrive, allow them in your phone's Settings › Apps › Sunnyloha › Notifications.</p></section>` : ""}
     <p class="sub-h" style="margin:0;color:var(--muted);font-size:.82rem">Look: the same colors and fonts as Flaw Patrol.</p>
     <section class="look-sec"><h4>Style</h4><div class="chips">
       ${STYLES.map((x) => chip(`data-look-style="${x.id}" title="${x.sub}"`, x.label, look.style === x.id, true)).join("")}
@@ -1451,6 +1454,11 @@ function openLook() {
   $("explainClose").onclick = () => $("explain").close();
   $("explainBody").querySelectorAll("[data-units]").forEach((b) => (b.onclick = () => {
     units = b.dataset.units; store.set(LS.units, units); shareWithWidget(); render(); openLook();
+  }));
+  $("explainBody").querySelectorAll("[data-alert-notify]").forEach((b) => (b.onclick = () => {
+    alertNotify = b.dataset.alertNotify;
+    window.Capacitor?.Plugins?.Preferences?.set({ key: "lw.alertNotify", value: alertNotify }).catch(() => {});
+    openLook();
   }));
   $("explainBody").querySelectorAll("[data-look-style]").forEach((b) => (b.onclick = () => saveLook({ style: b.dataset.lookStyle })));
   $("explainBody").querySelectorAll("[data-look-mode]").forEach((b) => (b.onclick = () => saveLook({ mode: b.dataset.lookMode })));
@@ -1662,6 +1670,10 @@ async function load() {
   $("refreshBtn").disabled = false;
   render();
 }
+
+// Android app: weather alert notifications ("watches" = watches and warnings, "all", "off"). Read by AlertWorker.java.
+let alertNotify = "watches";
+window.Capacitor?.Plugins?.Preferences?.get({ key: "lw.alertNotify" }).then((r) => { if (r?.value) alertNotify = r.value; }).catch(() => {});
 
 // In the Android app, share location and units with the home-screen widget.
 function shareWithWidget() {

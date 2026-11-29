@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.core.app.ActivityCompat;
+
 import com.getcapacitor.BridgeActivity;
 
 import org.json.JSONObject;
@@ -16,6 +18,18 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (saveSpotifyRedirect(intent) && getBridge() != null) getBridge().triggerWindowJSEvent("spotifyAuth");
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!"com.scotterotty.localweather".equals(getPackageName())) return;
+        // Weather alert notifications: on by default for watches and warnings. Android 13+ shows its "Allow
+        // notifications?" prompt once; after that it's Settings > Apps > Sunnyloha > Notifications.
+        if (AlertWorker.shouldAskPermission(this)) {
+            ActivityCompat.requestPermissions(this, new String[]{"android.permission.POST_NOTIFICATIONS"}, 41);
+        }
+        AlertWorker.sync(this);
     }
 
     @Override
@@ -33,6 +47,8 @@ public class MainActivity extends BridgeActivity {
         WidgetUpdateWorker.refreshNow(this);
         // Weather DJ may have been turned on or off.
         SpotifyDjWorker.sync(this);
+        // Alert notifications may have been turned on or off in Settings.
+        AlertWorker.sync(this);
     }
 
     /** Spotify sends you back to com.scotterotty.localweather://spotify?code=...; hand the code to the web app (dj.js). */
