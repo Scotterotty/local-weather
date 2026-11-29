@@ -492,7 +492,9 @@
   }
   function relock() {
     unlockedUntil = 0; swap = null;
-    const d = document.getElementById("chEditor"); if (d) d.open = false;
+    const d = document.getElementById("chEditor"); if (d) d.hidden = true;
+    const b = document.getElementById("chEditBtn"); if (b) b.hidden = false;
+    const c = document.getElementById("chChart"); if (c) c.hidden = false;
     if (built) renderBoard();
   }
   function saveAndLock() {
@@ -502,7 +504,7 @@
     clearTimeout(lockTimer); relock();
     const c = document.getElementById("chChart"), note = document.getElementById("chSaved");
     if (note) { note.hidden = false; clearTimeout(saveAndLock.t); saveAndLock.t = setTimeout(() => { note.hidden = true; }, 4000); }
-    if (c) c.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.scrollTo(0, 0);
   }
   function unlock() {
     unlockedUntil = Date.now() + UNLOCK_MS;
@@ -539,7 +541,7 @@
   }
 
   // ---------- screen ----------
-  let built = false, view = noon(new Date()), followToday = true, swap = null, punchOpen = "", riddleOpen = "", lastAdded = null, lastMoved = null, drawerOpen = false;
+  let built = false, view = noon(new Date()), followToday = true, swap = null, punchOpen = "", riddleOpen = "", lastAdded = null, lastMoved = null;
   const root = () => document.getElementById("choresRoot");
   const q = (id) => document.getElementById(id);
 
@@ -548,34 +550,79 @@
     s.textContent = `
 .ch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
 .ch h2.label { margin: 0; }
-.ch-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ch-sub { color: var(--muted); font-size: .85rem; }
-.ch-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ch-week { font: 600 1.1rem var(--display); min-width: 8.5rem; text-align: center; }
+.ch-pane[hidden], .ch-det[hidden], #chChart[hidden], .ch-btn[hidden] { display: none !important; }
+.ch-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.ch-h { margin: 0; font: 700 1.5rem var(--display); }
+.ch-h:focus { outline: none; }
+/* Today: date, week strip and person picker */
+.ch-top { display: flex; align-items: center; gap: 10px; }
+.ch-title { flex: 1; min-width: 0; }
+.ch-title h2 { margin: 0; font: 700 2rem/1.1 var(--display); }
+.ch-title h2:focus { outline: none; }
+.ch-icon { min-width: 44px; min-height: 44px; padding: 0; border-radius: 22px; display: inline-grid; place-items: center; background: var(--surface); }
+.ch-icon svg { width: 22px; height: 22px; }
+.ch-strip { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; align-items: center; }
+.ch-strip .ch-icon { background: transparent; border-color: transparent; color: var(--muted); }
+.ch-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ch-day { background: transparent; border: 1px solid transparent; min-height: 54px; border-radius: 14px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; gap: 2px; }
+.ch-day small { font: 600 .7rem var(--body); color: var(--muted); text-transform: uppercase; }
+.ch-day b { font: 700 1.05rem var(--body); }
+.ch-day.today:not([aria-pressed="true"]) { border-color: var(--accent); }
+.ch-day.today:not([aria-pressed="true"]) b { color: var(--accent); }
+.ch-day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.ch-day[aria-pressed="true"] small { color: var(--bg); opacity: .85; }
+.ch-who { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; scroll-padding: 16px; }
+.ch-who::-webkit-scrollbar { display: none; }
+.ch-chip { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; background: var(--surface); border: 1.5px solid var(--line); white-space: nowrap; }
+.ch-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--kc); }
+.ch-chip small { font: 600 .75rem var(--body); color: var(--muted); }
+.ch-chip[aria-pressed="true"] { border-color: var(--kc, var(--accent)); box-shadow: inset 0 0 0 1px var(--kc, var(--accent)); background: color-mix(in srgb, var(--kc, var(--accent)) 14%, var(--surface)); }
+/* Each person's list */
+.ch-kidhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ch-kid h3 { margin: 0; font: 700 1.6rem var(--display); color: var(--kc-ink); }
+.ch-kids.one .ch-kid h3 { font-size: 2rem; }
+.ch-count { font: 700 .85rem var(--body); color: var(--muted); }
+.ch-kid.alldone .ch-count { color: var(--kc-ink); }
+.ch-bar { height: 8px; border-radius: 4px; background: var(--kc-tint); overflow: hidden; margin-top: -6px; }
+.ch-bar span { display: block; height: 100%; background: var(--kc); border-radius: 4px; transition: width .3s ease; }
+.ch-swapbtn { width: 44px; height: 44px; margin: -8px -6px -8px 0; padding: 0; border-radius: 22px; border: none; background: transparent; color: var(--kc-ink); display: grid; place-items: center; opacity: .7; }
+.ch-swapbtn svg { width: 20px; height: 20px; }
+.ch-swapbtn[aria-expanded="true"] { background: var(--kc); color: var(--bg); opacity: 1; }
+.ch-task { align-items: center; }
+.ch-kids:not(.one) .ch-task { padding: 10px 12px; min-height: 48px; }
+.ch-kids:not(.one) .ch-kid { gap: 10px; }
+/* Chart, fun and weather */
+.ch-charttop { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.ch-daily { display: grid; gap: 16px; }
+.ch-daily .panel { display: flex; flex-direction: column; gap: 6px; }
+.ch-daily p { font-size: 1.15rem; line-height: 1.45; }
+.ch-daily button { align-self: flex-start; }
+.ch-wx { display: grid; gap: 18px; }
+/* The view switcher: a bar at the top of the Chores tab on the website, the bottom bar in the Chores app */
+.ch-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; position: sticky; top: 8px; z-index: 12; }
+.ch-seg button { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 12px; font: 600 .85rem var(--body); color: var(--muted); }
+.ch-seg button svg { width: 20px; height: 20px; }
+.ch-seg button[aria-current="page"] { background: var(--accent); color: var(--bg); }
+.ch-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 420px) { .ch-seg button { flex-direction: column; gap: 2px; font-size: .72rem; min-height: 52px; } }
+body.ch-app main > header { display: none; }
+body.ch-app main { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+body.ch-app .ch-tabs button { max-width: none; }
 .ch-btn { min-height: 44px; padding: 0 16px; border-radius: 22px; font-weight: 600; }
 .ch-btn:disabled { opacity: .5; cursor: default; }
 .ch-btn.pri { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-.ch-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
-.ch-day { background: var(--surface); border: 1px solid var(--line); min-height: 56px; border-radius: 12px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; font-weight: 600; }
-.ch-day small { font-weight: 500; color: var(--muted); font-size: .72rem; }
 .ch-day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-.ch-day[aria-pressed="true"] small { color: var(--bg); opacity: .85; }
 .ch-day.today:not([aria-pressed="true"]) { border-color: var(--accent); }
-.ch-daily { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .ch-daily[hidden] { display: none; }
 .ch-daily p { margin: 0; font-size: 1.05rem; }
 .ch-daily .pl { margin-top: 8px; font-weight: 700; }
 .ch-daily .label { margin-bottom: 4px; }
 .ch-daily button { min-height: 44px; border-radius: 22px; padding: 0 16px; font-weight: 700; margin-top: 8px; color: var(--accent); border-color: var(--accent); background: transparent; }
-@media (max-width: 760px) { .ch-daily { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) { .ch-day small { display: none; } }
 .ch-kids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 @media (max-width: 600px) { .ch-kids { grid-template-columns: minmax(0, 1fr); } }
 .ch-kid { background: var(--surface); --kc-ink: color-mix(in srgb, var(--kc) 50%, var(--fg)); --kc-tint: color-mix(in srgb, var(--kc) 20%, var(--surface));
   border-top: 6px solid var(--kc); display: flex; flex-direction: column; gap: 14px; padding: 18px; }
-.ch-kid h3 { margin: 0; font: 700 1.6rem var(--display); color: var(--kc-ink); display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.ch-kid h3 span { font: 600 .8rem var(--body); color: var(--muted); }
-.ch-kid.alldone h3 span { color: var(--accent); }
 .ch-task { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 12px; border-radius: 12px; background: var(--kc-tint); min-height: 56px; }
 .ch-task input { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; margin: 1px 0 0; border: 2.5px solid var(--kc); border-radius: 8px; background: var(--bg); display: grid; place-content: center; cursor: pointer; }
 .ch-task input::after { content: ""; width: 7px; height: 13px; border: solid var(--bg); border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-1px,-1px); opacity: 0; }
@@ -587,8 +634,6 @@
 .ch-task.done .txt { text-decoration: line-through; opacity: .55; }
 .ch-task.none { background: transparent; border: 1px dashed var(--line); }
 .ch-task.none .txt { color: var(--muted); font-weight: 500; }
-.ch-swapbtn { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1.5px solid var(--kc); color: var(--kc-ink); background: var(--bg); font-weight: 700; font-size: .8rem; }
-.ch-swapbtn[aria-expanded="true"] { background: var(--kc); color: var(--bg); }
 .ch-swapmenu { border: 1.5px solid var(--kc); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
 .ch-lab { font-size: .8rem; font-weight: 700; color: var(--muted); }
 .ch-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -621,7 +666,6 @@
 .ch-yearly .ch-task { --kc-tint: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .ch-job { border: 1px solid var(--line); border-left: 5px solid var(--kc); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ch-foot { font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
-.ch-det > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .ch-ed { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 8px; }
 .ch-ed input[type="text"], .ch-ed input[type="date"], .ch-ed select { font: 500 .9rem var(--body); min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); width: 100%; }
 .ch-ed .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
@@ -639,12 +683,6 @@
 .ch-tools { display: flex; gap: 4px; flex: none; margin-left: auto; }
 .ch-mv { font-size: 1.1rem; }
 .ch-mv:disabled { opacity: .35; }
-.ch-wxtab { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 20; writing-mode: vertical-rl; min-height: 96px; padding: 14px 8px; border-radius: 14px 0 0 14px; border-right: none; background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; letter-spacing: .08em; }
-.ch-back { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.4); }
-.ch-back[hidden] { display: none; }
-.ch-wxpanel { gap: 20px !important; position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 92vw); z-index: 40; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.3); transform: translateX(100%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; padding: max(18px, env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.ch-wxpanel.open { transform: none; visibility: visible; transition-delay: 0s; }
-@media (prefers-reduced-motion: reduce) { .ch-wxpanel { transition: none; } }
 #choresRoot { overflow-x: clip; max-width: 100%; }
 .tabs { transform: translateZ(0); -webkit-transform: translateZ(0); will-change: transform; }
 #chWxBody { display: grid; gap: 18px; }
@@ -654,9 +692,7 @@
 .ch-pincard p { margin: 0; }
 .ch-pincard input { font: 600 1.6rem var(--body); letter-spacing: .4em; text-align: center; min-height: 52px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); width: 100%; }
 .ch-pinmsg { min-height: 1.2em; color: var(--warm); font-size: .85rem; font-weight: 600; }
-.ch-wxhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .ch-wxhead h2 { margin: 0; font: 600 1.25rem var(--display); }
-.ch-wxclose { min-width: 44px; min-height: 44px; border-radius: 22px; font-size: 1.5rem; line-height: 1; padding: 0; }
 .ch-wxtemp { font: 600 4.2rem/1 var(--display); }
 .ch-wxsky { font-size: 1rem; color: var(--muted); font-weight: 600; }
 .ch-wxrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -671,46 +707,87 @@
     document.head.append(s);
   }
 
+  // Four views, like tabs: Today (each person's list), Chart (who has which job, the yearly list and the editor),
+  // Fun (joke, riddle and fun fact) and Weather (what to wear). In the Android Chores app they sit in a bottom bar;
+  // on the website, where Sunnyloha's own tabs are at the bottom, they're a bar at the top of the Chores tab.
+  const PANES = [
+    ["today", "Today", '<path d="M9 6h11M9 12h11M9 18h11M3.5 6l1.2 1.2L7 4.8M3.5 12l1.2 1.2L7 10.8M3.5 18l1.2 1.2L7 16.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+    ["chart", "Chart", '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13ZM4 10h16M10 10v10M15 10v10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'],
+    ["fun", "Fun", '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 14.5s1.2 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+    ["weather", "Weather", '<path d="M7 17.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.25 3.25 0 0 0 7 17.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>']];
+  const isChoresApp = () => typeof CHORES_APP !== "undefined" && CHORES_APP;
+  const svg = (paths, cls) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"); e.setAttribute("viewBox", "0 0 24 24"); e.setAttribute("aria-hidden", "true"); if (cls) e.setAttribute("class", cls); e.innerHTML = paths; return e; };
+  const ICON_PREV = '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+  const ICON_NEXT = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+  const ICON_SWAP = '<path d="M7 7h12l-3-3M17 17H5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+  const ICON_GEAR = '<path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>';
+  let pane = "today";
+  // Which person's list Today shows on this device ("all" or a person's number), so a kid's phone can stay on their own list.
+  const WHO_KEY = "lw.chores.who";
+  let who = (() => { try { const v = localStorage.getItem(WHO_KEY); return v === null ? "all" : v; } catch (e) { return "all"; } })();
+  function setWho(v) { who = v; try { localStorage.setItem(WHO_KEY, v); } catch (e) { /* private mode: just this visit */ } renderBoard(); }
+  function showPane(name, focus) {
+    pane = name;
+    PANES.forEach(([id]) => { q("chPane-" + id).hidden = id !== name; });
+    q("chPanes").querySelectorAll("button[data-pane]").forEach((b) => b.setAttribute("aria-current", b.dataset.pane === name ? "page" : "false"));
+    if (name === "weather") renderWeather();
+    if (name === "fun") renderDaily();
+    window.scrollTo(0, 0);
+    if (focus) { const hd = q("chPane-" + name).querySelector("h2"); if (hd) { hd.tabIndex = -1; hd.focus({ preventScroll: true }); } }
+  }
   function build() {
     addStyles();
+    const app = isChoresApp();
+    if (app) document.body.classList.add("ch-app");
+    const nav = h("nav", { class: app ? "tabs ch-tabs" : "ch-seg", id: "chPanes", "aria-label": "Chores sections" },
+      PANES.map(([id, label, icon]) => h("button", { type: "button", "data-pane": id, "aria-current": id === pane ? "page" : "false", onclick: () => showPane(id, true) }, svg(icon), h("span", null, label))));
     root().append(
       h("div", { class: "ch" },
-        h("section", { class: "panel" },
-          h("div", { class: "ch-head" },
-            h("div", null, h("h2", { class: "label" }, "Chores"), h("div", { class: "ch-sub", id: "chSub" })),
-            h("div", { class: "ch-nav" },
-              h("button", { class: "ch-btn", id: "chPrev", type: "button", "aria-label": "Previous week" }, "← Week"),
-              h("div", { class: "ch-week", id: "chWeek", "aria-live": "polite" }),
-              h("button", { class: "ch-btn", id: "chNext", type: "button", "aria-label": "Next week" }, "Week →"),
-              h("button", { class: "ch-btn pri", id: "chToday", type: "button" }, "Today"),
-              h("button", { class: "ch-btn", id: "chLook", type: "button" }, "Look")))),
-        h("section", { class: "panel ch-daily", id: "chDaily", "aria-label": "Joke, riddle and fun fact of the day" }),
-        h("div", { class: "ch-days", id: "chDays", role: "group", "aria-label": "Day of the week" }),
-        h("div", { class: "ch-kids", id: "chKids" }),
-        h("section", { class: "panel" },
-          h("h2", { class: "label" }, "The chart"),
-          h("p", { class: "ch-saved", id: "chSaved", role: "status", hidden: true }, "Saved and locked."),
-          h("div", { id: "chChart" })),
-        h("details", { class: "panel ch-det", id: "chEditor" }, h("summary", null, "Edit the chart: names, jobs, chores and who has what"), h("div", { class: "ch-ed", id: "chEd" })),
-        h("p", { class: "ch-foot" }, "Chores are saved on this device only. On an iPad, set them up from the Home Screen icon, since Safari and the icon keep separate storage.")),
-      h("button", { class: "ch-wxtab", id: "chWxTab", type: "button", "aria-expanded": "false", "aria-controls": "chWxPanel" }, "Weather"),
-      h("div", { class: "ch-back", id: "chBack", hidden: true }),
-      h("aside", { class: "ch-wxpanel", id: "chWxPanel", "aria-label": "Weather", "aria-hidden": "true", inert: true },
-        h("div", { class: "ch-wxhead", }, h("h2", { id: "chWxTitle" }, "Weather"), h("button", { class: "ch-wxclose", id: "chWxClose", type: "button", "aria-label": "Close weather" }, "×")),
-        h("div", { id: "chWxBody" }),
-        h("button", { class: "ch-btn", id: "chWxFull", type: "button" }, "See the full forecast")));
-    q("chEditor").querySelector("summary").addEventListener("click", (e) => {
-      if (!q("chEditor").open && !isUnlocked()) { e.preventDefault(); requirePin(() => { q("chEditor").open = true; }, "Enter the PIN to change the chart."); }
-    });
+        app ? null : nav,
+        // Today
+        h("div", { class: "ch-pane", id: "chPane-today" },
+          h("div", { class: "ch-top" },
+            h("div", { class: "ch-title" },
+              h("h2", { id: "chDate" }),
+              h("div", { class: "ch-sub", id: "chSub" })),
+            h("button", { class: "ch-btn pri", id: "chToday", type: "button" }, "Today"),
+            app ? h("button", { class: "ch-icon", id: "chLook", type: "button", "aria-label": "Settings and look" }, svg(ICON_GEAR)) : null),
+          h("div", { class: "ch-strip" },
+            h("button", { class: "ch-icon", id: "chPrev", type: "button", "aria-label": "Previous week" }, svg(ICON_PREV)),
+            h("div", { class: "ch-days", id: "chDays", role: "group", "aria-label": "Day of the week" }),
+            h("button", { class: "ch-icon", id: "chNext", type: "button", "aria-label": "Next week" }, svg(ICON_NEXT))),
+          h("div", { class: "ch-who", id: "chWho", role: "group", "aria-label": "Whose chores to show" }),
+          h("div", { class: "ch-kids", id: "chKids" })),
+        // Chart
+        h("div", { class: "ch-pane", id: "chPane-chart", hidden: true },
+          h("section", { class: "panel" },
+            h("div", { class: "ch-charttop" }, h("h2", { class: "ch-h" }, "The chart"),
+              h("button", { class: "ch-btn pri", id: "chEditBtn", type: "button" }, "Edit the chart")),
+            h("p", { class: "ch-saved", id: "chSaved", role: "status", hidden: true }, "Saved and locked."),
+            h("div", { class: "ch-det", id: "chEditor", hidden: true }, h("div", { class: "ch-ed", id: "chEd" })),
+            h("div", { id: "chChart" })),
+          h("p", { class: "ch-foot" }, "Chores are saved on this device only. To put the same chart on another phone or iPad, use Copy chart in Edit the chart.")),
+        // Fun
+        h("div", { class: "ch-pane", id: "chPane-fun", hidden: true },
+          h("h2", { class: "ch-h" }, "Just for fun"),
+          h("div", { class: "ch-daily", id: "chDaily", "aria-label": "Joke, riddle and fun fact of the day" })),
+        // Weather
+        h("div", { class: "ch-pane", id: "chPane-weather", hidden: true },
+          h("section", { class: "panel ch-wx" },
+            h("h2", { class: "ch-h", id: "chWxTitle" }, "Weather"),
+            h("div", { id: "chWxBody" }),
+            app ? null : h("button", { class: "ch-btn", id: "chWxFull", type: "button" }, "See the full forecast")))),
+      app ? nav : null);
+    const openEditor = () => {
+      const go = () => { q("chEditor").hidden = false; q("chEditBtn").hidden = true; q("chChart").hidden = true; renderEditor(); window.scrollTo(0, 0); };
+      if (isUnlocked()) { unlock(); go(); } else requirePin(go, "Enter the PIN to change the chart.");
+    };
+    q("chEditBtn").onclick = openEditor;
     q("chPrev").onclick = () => { view = addDays(view, -7); followToday = false; renderBoard(); };
     q("chNext").onclick = () => { view = addDays(view, 7); followToday = false; renderBoard(); };
     q("chToday").onclick = () => { view = noon(new Date()); followToday = true; renderBoard(); };
-    q("chLook").onclick = () => { const b = document.getElementById("lookBtn"); if (b) b.click(); };
-    q("chWxTab").onclick = () => wxToggle(!drawerOpen);
-    q("chWxClose").onclick = () => wxToggle(false);
-    q("chBack").onclick = () => wxToggle(false);
-    q("chWxFull").onclick = () => { wxToggle(false); const b = document.querySelector('#tabs [data-tab="weather"]'); if (b) b.click(); };
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drawerOpen) wxToggle(false); });
+    if (q("chLook")) q("chLook").onclick = () => { const b = document.getElementById("lookBtn"); if (b) b.click(); };
+    if (q("chWxFull")) q("chWxFull").onclick = () => { const b = document.querySelector('#tabs [data-tab="weather"]'); if (b) b.click(); };
     built = true;
   }
 
@@ -721,11 +798,11 @@
     const pk = day + "|" + setup, open = punchOpen === pk, rk = day + "|" + rq, ropen = riddleOpen === rk;
     const box = q("chDaily");
     box.replaceChildren(
-      h("div", null, h("h2", { class: "label" }, "Joke of the day"), h("p", null, setup),
+      h("section", { class: "panel" }, h("h3", { class: "label" }, "Joke of the day"), h("p", null, setup),
         open ? h("p", { class: "pl" }, punch) : h("button", { type: "button", onclick: () => { punchOpen = pk; renderDaily(); } }, "Show the punchline")),
-      h("div", null, h("h2", { class: "label" }, "Riddle of the day"), h("p", null, rq),
+      h("section", { class: "panel" }, h("h3", { class: "label" }, "Riddle of the day"), h("p", null, rq),
         ropen ? h("p", { class: "pl" }, ra) : h("button", { type: "button", onclick: () => { riddleOpen = rk; renderDaily(); } }, "Show the answer")),
-      h("div", null, h("h2", { class: "label" }, "Fun fact"), h("p", null, fact)));
+      h("section", { class: "panel" }, h("h3", { class: "label" }, "Fun fact"), h("p", null, fact)));
   }
 
   // ---------- swap ----------
@@ -763,7 +840,7 @@
     const row = h("div", { class: "ch-task" + (on ? " done" : "") },
       h("input", { type: "checkbox", id, checked: on, onchange: (e) => { if (e.target.checked) checks[t.key] = ymd(view); else delete checks[t.key]; save(); renderBoard(); } }),
       h("label", { for: id }, h("div", { class: "tag" + (t.late ? " late" : "") }, t.tag + (swapped ? " · swapped" : "")), h("div", { class: "txt" }, t.it.t)),
-      h("button", { class: "ch-swapbtn", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Reassign " + t.it.t, onclick: () => toggleSwap(t.it.id) }, "Swap"));
+      h("button", { class: "ch-swapbtn", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Swap " + t.it.t + " to someone else", title: "Swap", onclick: () => toggleSwap(t.it.id) }, svg(ICON_SWAP)));
     return open ? [row, swapMenu(t, k)] : [row];
   }
 
@@ -800,29 +877,51 @@
           h("label", { for: id }, h("div", { class: "txt" }, it.t)), h("span"));
       }))];
   }
+  function progress(done, total, k) {
+    return h("div", { class: "ch-bar", role: "progressbar", "aria-label": cfg.kids[k] + " progress", "aria-valuemin": "0", "aria-valuemax": String(total || 0), "aria-valuenow": String(done) },
+      h("span", { style: "width:" + (total ? Math.round(100 * done / total) : 0) + "%" }));
+  }
   function renderBoard() {
-    const mon = monday(view), today = new Date(), sun = addDays(mon, 6), vk = ymd(view);
-    q("chWeek").textContent = MON[mon.getMonth()] + " " + mon.getDate() + " – " + (sun.getMonth() !== mon.getMonth() ? MON[sun.getMonth()] + " " : "") + sun.getDate();
-    q("chSub").textContent = ymd(today) === vk ? "Today is " + DOW[mod(today.getDay() + 6, 7)] + ", " + MON[today.getMonth()] + " " + today.getDate()
-      : DOW[mod(view.getDay() + 6, 7)] + ", " + MON[view.getMonth()] + " " + view.getDate();
+    const mon = monday(view), today = new Date(), vk = ymd(view), isToday = ymd(today) === vk;
+    q("chDate").textContent = isToday ? "Today" : DAYS[mod(view.getDay() + 6, 7)];
+    q("chSub").textContent = (isToday ? DAYS[mod(view.getDay() + 6, 7)] + ", " : "") + MONTHS[view.getMonth()] + " " + view.getDate() + (view.getFullYear() !== today.getFullYear() ? ", " + view.getFullYear() : "");
+    q("chToday").hidden = isToday;
     q("chDays").replaceChildren(...DOW.map((nm, i) => {
-      const d = addDays(mon, i);
-      return h("button", { class: "ch-day" + (ymd(d) === ymd(today) ? " today" : ""), type: "button", "aria-pressed": ymd(d) === vk ? "true" : "false",
-        onclick: () => { view = d; followToday = ymd(d) === ymd(new Date()); renderBoard(); } }, nm, h("small", null, MON[d.getMonth()] + " " + d.getDate()));
+      const d = addDays(mon, i), on = ymd(d) === vk;
+      return h("button", { class: "ch-day" + (ymd(d) === ymd(today) ? " today" : ""), type: "button", "aria-pressed": on ? "true" : "false",
+        "aria-label": DAYS[i] + ", " + MON[d.getMonth()] + " " + d.getDate(),
+        onclick: () => { view = d; followToday = ymd(d) === ymd(new Date()); renderBoard(); } }, h("small", null, nm.slice(0, 1)), h("b", null, String(d.getDate())));
     }));
-    q("chKids").replaceChildren(...cfg.order.map((k) => {
-      const name = cfg.kids[k];
-      const tasks = tasksFor(k, view), done = tasks.filter((x) => checks[x.key]).length, j = jobOf("week", k, view);
-      return h("section", { class: "panel ch-kid" + (tasks.length && done === tasks.length ? " alldone" : ""), style: "--kc:" + KID_COLORS[k % 8] },
-        h("h3", null, name, h("span", null, tasks.length ? (done === tasks.length ? "All done" : done + " of " + tasks.length) : "Nothing today")),
+    // Person picker: everyone, or one person's list (remembered on this device).
+    const stats = cfg.kids.map((_, k) => { const tk = tasksFor(k, view); return { tk, done: tk.filter((x) => checks[x.key]).length }; });
+    if (who !== "all" && !(Number(who) >= 0 && Number(who) < cfg.kids.length)) who = "all";
+    const chip = (v, label, k) => h("button", { type: "button", class: "ch-chip", "aria-pressed": who === v ? "true" : "false", onclick: () => setWho(v),
+      style: k >= 0 ? "--kc:" + KID_COLORS[k % 8] : "" },
+      k >= 0 ? h("i", { "aria-hidden": "true" }) : null, label,
+      k >= 0 ? h("small", null, stats[k].tk.length ? (stats[k].done === stats[k].tk.length ? "✓" : stats[k].done + "/" + stats[k].tk.length) : "–") : null);
+    const row = q("chWho");
+    row.replaceChildren(chip("all", "Everyone", -1), ...cfg.order.map((k) => chip(String(k), cfg.kids[k], k)));
+    // Keep the chosen person in sight when the row of names is wider than the screen.
+    const sel = row.querySelector('[aria-pressed="true"]');
+    if (sel && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { row.scrollLeft = sel.offsetLeft - row.offsetLeft - (row.clientWidth - sel.offsetWidth) / 2; });
+    const shown = who === "all" ? cfg.order : [Number(who)];
+    q("chKids").classList.toggle("one", who !== "all");
+    q("chKids").replaceChildren(...shown.map((k) => {
+      const name = cfg.kids[k], { tk: tasks, done } = stats[k], j = jobOf("week", k, view);
+      const all = tasks.length && done === tasks.length;
+      return h("section", { class: "panel ch-kid" + (all ? " alldone" : ""), style: "--kc:" + KID_COLORS[k % 8] },
+        h("div", { class: "ch-kidhead" },
+          h("h3", null, name),
+          h("span", { class: "ch-count" }, tasks.length ? (all ? "All done!" : done + " of " + tasks.length) : "Nothing today")),
         cfg.week.jobs.length ? h("div", { class: "ch-sub" }, j >= 0 ? jobName("week", j) + (isPinned("week", j) ? " every week" : " this week") : "No weekly job this week") : null,
+        tasks.length ? progress(done, tasks.length, k) : null,
         tasks.length ? tasks.flatMap((x) => taskRow(x, k)) : h("div", { class: "ch-task none" }, h("span"), h("div", null, h("div", { class: "txt" }, "Nothing today"))));
     }));
     const sec = (g, title) => cfg[g].jobs.length ? [h("h3", { class: "ch-charth" }, title), h("div", { class: "ch-chart" }, chartCards(g, view)), sitting(g, view)] : [];
     q("chChart").replaceChildren(
       ...[...sec("week", "This week"), ...sec("month", MONTHS[view.getMonth()])].filter(Boolean), ...yearlyList(view),
       h("p", { class: "ch-foot" }, "Each week every name moves one job to the right, and the last job wraps back to the first. Monthly jobs move the same way each month. Jobs marked “every week” stay with one person and are skipped. A parent can change who has a job in “Edit the chart”."));
-    if (drawerOpen) renderWeather();
+    if (pane === "weather") renderWeather();
   }
 
   // ---------- editor ----------
@@ -984,10 +1083,9 @@
   }
   function renderWeather() {
     const body = q("chWxBody"), key = ymd(view), isToday = key === ymd(new Date());
-    const place = (document.getElementById("place") || {}).textContent || "";
-    q("chWxTitle").textContent = (place ? place + " · " : "") + (isToday ? "Today" : DOW[mod(view.getDay() + 6, 7)] + ", " + MON[view.getMonth()] + " " + view.getDate());
+    q("chWxTitle").textContent = "What to wear " + (isToday ? "today" : "on " + DAYS[mod(view.getDay() + 6, 7)]);
     const d = typeof lastData !== "undefined" ? lastData : null;
-    if (!d) { body.replaceChildren(h("p", { class: "ch-sub" }, "Loading the forecast. If this stays empty, open the Weather tab and allow your location.")); return; }
+    if (!d) { body.replaceChildren(h("p", { class: "ch-sub" }, isChoresApp() ? "Loading the forecast. If this stays empty, check that Chores is allowed to use your location in your phone's settings." : "Loading the forecast. If this stays empty, open the Weather tab and allow your location.")); return; }
     const day = (d.days || []).find((x) => x.key === key);
     if (!day) { body.replaceChildren(h("p", { class: "ch-sub" }, "The forecast only covers the next seven days.")); return; }
     const c = d.current || {}, pop = day.pop || 0;
@@ -1002,14 +1100,6 @@
       h("div", { class: "ch-wxwear" }, h("b", null, "What to wear"), h("ul", null, tips.length ? tips.map((x) => h("li", null, x)) : h("li", null, "No forecast numbers yet."))),
       h("p", { class: "ch-sub" }, "Updated " + (d.fetchedAt ? new Date(d.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "just now") + (d.source ? " · " + d.source : "") + "."));
   }
-  function wxToggle(open) {
-    drawerOpen = open;
-    const p = q("chWxPanel");
-    p.classList.toggle("open", open); p.inert = !open; p.setAttribute("aria-hidden", open ? "false" : "true");
-    q("chBack").hidden = !open; q("chWxTab").setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) { renderWeather(); q("chWxClose").focus(); } else q("chWxTab").focus();
-  }
-
   // ---------- hooks used by index.html ----------
   function renderAll() { renderDaily(); renderBoard(); renderEditor(); }
   window.showChores = () => {
@@ -1017,6 +1107,6 @@
     if (followToday) view = noon(new Date());
     renderAll();
   };
-  window.refreshChoresWeather = () => { if (built && drawerOpen) renderWeather(); };
+  window.refreshChoresWeather = () => { if (built && pane === "weather") renderWeather(); };
   if (typeof currentTab === "function" && currentTab() === "chores") setTab("chores", false);
 })();
