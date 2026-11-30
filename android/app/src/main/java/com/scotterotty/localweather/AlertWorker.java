@@ -336,16 +336,39 @@ public class AlertWorker extends Worker {
         } catch (SecurityException ignored) { }
     }
 
-    private static String until(String iso) {
+    private static Date parse(String iso) {
         if (iso == null || iso.isEmpty() || "null".equals(iso)) return null;
-        try {
-            Date d = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(iso);
-            if (d == null) return null;
-            Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
-            b.setTime(d);
-            boolean today = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
-            return new SimpleDateFormat(today ? "h:mm a" : "EEE h:mm a", Locale.getDefault()).format(d);
-        } catch (Exception e) { return null; }
+        try { return new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(iso); } catch (Exception e) { return null; }
+    }
+
+    private static boolean sameDay(Date x, Date y) {
+        Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
+        a.setTime(x);
+        b.setTime(y);
+        return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
+    }
+
+    // "10 PM" or "10:30 PM", with the weekday in front ("Tue 10 PM") unless it's the same day as `ref`.
+    private static String at(Date d, Date ref) {
+        Calendar c = Calendar.getInstance();
+        c.setTime(d);
+        String time = c.get(Calendar.MINUTE) == 0 ? "h a" : "h:mm a";
+        return new SimpleDateFormat(sameDay(d, ref) ? time : "EEE " + time, Locale.getDefault()).format(d);
+    }
+
+    /**
+     * When an alert is in effect, in words that can't be misread: "until 10 PM" (today), "until Tue 10 PM",
+     * or, for one that hasn't started yet, "Tue 4 AM to 10 PM" / "Tue 4 AM to Wed 10 AM". Empty if unknown.
+     * Used by the notification and the widget's alert line.
+     */
+    static String when(JSONObject p) {
+        Date now = new Date();
+        Date start = parse(p.isNull("onset") ? p.optString("effective", "") : p.optString("onset", ""));
+        Date end = parse(p.isNull("ends") ? p.optString("expires", "") : p.optString("ends", ""));
+        if (start != null && start.getTime() > now.getTime() + 5 * 60 * 1000L) {
+            return at(start, now) + (end != null ? " to " + at(end, start) : "");
+        }
+        return end != null ? "until " + at(end, now) : "";
     }
 
     private static String clip(String s, int n) {
@@ -357,9 +380,8 @@ public class AlertWorker extends Worker {
     private static void notifyAlert(Context ctx, JSONObject p, String event, JSONObject shown) throws Exception {
         if (Build.VERSION.SDK_INT >= 33
             && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-        String ends = p.isNull("ends") ? p.optString("expires", "") : p.optString("ends", "");
-        String u = until(ends);
-        String title = event + (u != null ? " until " + u : "");
+        String w = when(p);
+        String title = event + (w.isEmpty() ? "" : " " + w);
         String mean = meaning(event);
         StringBuilder big = new StringBuilder(mean);
         String headline = p.isNull("headline") ? "" : p.optString("headline", "");

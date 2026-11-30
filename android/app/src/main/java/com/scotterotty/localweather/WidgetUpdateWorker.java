@@ -262,9 +262,8 @@ public class WidgetUpdateWorker extends Worker {
             JSONArray al = get("https://api.weather.gov/alerts/active?point=" + ll).getJSONArray("features");
             if (al.length() > 0) {
                 JSONObject ap = al.getJSONObject(0).getJSONObject("properties");
-                String until = ap.isNull("ends") ? ap.optString("expires", "") : ap.optString("ends", "");
-                Date u = until.isEmpty() ? null : isoH.parse(until);
-                s.note = "⚠️ " + ap.optString("event") + (u != null ? " until " + new SimpleDateFormat("h a", Locale.getDefault()).format(u) : "");
+                String w = AlertWorker.when(ap);   // "until Tue 10 PM", not just "until 10 PM"
+                s.note = "⚠️ " + ap.optString("event") + (w.isEmpty() ? "" : " " + w);
                 s.noteAlert = true;
             }
         } catch (Exception ignored) { }

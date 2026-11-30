@@ -774,7 +774,7 @@ async function loadNWS(lat, lon) {
     current: cur, hourly, days: days.slice(0, 7),
     alerts: (alerts?.features || []).map((f) => f.properties).map((a) => ({
       event: a.event, headline: a.headline, severity: a.severity,
-      text: [a.description, a.instruction].filter(Boolean).join("\n\n"), ends: a.ends || a.expires
+      text: [a.description, a.instruction].filter(Boolean).join("\n\n"), ends: a.ends || a.expires, onset: a.onset || a.effective
     }))
   };
 }
@@ -1313,6 +1313,15 @@ const TERMS = {
   }
 };
 
+// When an alert is in effect: "until 10 PM" today, "until Tue 10 PM" another day, and "Tue 4 AM to 10 PM" for one
+// that hasn't started yet, so a watch for Tuesday never reads as ending tonight.
+function alertWhen(a) {
+  const now = new Date(), start = a.onset ? new Date(a.onset) : null, end = a.ends ? new Date(a.ends) : null;
+  const at = (d, ref) => d.toLocaleString(undefined, { ...(d.toDateString() === ref.toDateString() ? {} : { weekday: "short" }), hour: "numeric", ...(d.getMinutes() ? { minute: "2-digit" } : {}) });
+  if (start && start - now > 5 * 60000) return ` ${at(start, now)}${end ? ` to ${at(end, start)}` : ""}`;
+  return end ? ` until ${at(end, now)}` : "";
+}
+
 function explain(key, arg) {
   const tm = TERMS[key];
   if (!tm) return;
@@ -1536,7 +1545,7 @@ function render() {
   ].filter(([, , v]) => v !== "–");
 
   const alerts = d.alerts.length ? `<section class="alerts" aria-label="Weather alerts"><div class="hint">${termBtn("alerts", "What do advisories, watches and warnings mean?")}</div>${d.alerts.map((a) => `
-    <details class="alert"><summary>${esc(a.event)}${a.ends ? ` until ${esc(new Date(a.ends).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))}` : ""}</summary>
+    <details class="alert"><summary>${esc(a.event)}${esc(alertWhen(a))}</summary>
     <p>${esc(a.text || a.headline)}</p></details>`).join("")}</section>` : "";
 
   $("app").innerHTML = `
