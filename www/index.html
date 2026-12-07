@@ -1788,6 +1788,20 @@ const CHORES_APP = NATIVE_APP && /\bSunnylohaChores\b/.test(navigator.userAgent)
 const TABS = CHORES_APP ? ["chores"] : NATIVE_APP ? ["weather", "sky", "learn", "music"] : ["weather", "sky", "learn", "music", "chores"];
 if (NATIVE_APP && !CHORES_APP) { document.querySelector('#tabs [data-tab="chores"]')?.remove(); $("choresRoot").remove(); }
 if (CHORES_APP) { $("tabs").style.display = "none"; document.body.style.paddingBottom = "env(safe-area-inset-bottom)"; document.title = "Chores"; }
+// iPad and iPhone Safari: when the address bar shrinks or grows while scrolling, a fixed bottom bar can be left
+// floating partway up the screen. Keep it on the bottom of what's actually visible. (Not needed in the apps or when
+// opened from the Home Screen, where there's no address bar, and skipped while the page is pinch-zoomed.)
+if (!NATIVE_APP && window.visualViewport && navigator.maxTouchPoints > 1 && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Android/.test(navigator.userAgent)) {
+  const vv = window.visualViewport, bar = $("tabs");
+  let raf = 0;
+  const pin = () => {
+    raf = 0;
+    const off = vv.scale > 1.01 ? 0 : Math.round(vv.height + vv.offsetTop - window.innerHeight);
+    bar.style.transform = Math.abs(off) > 1 ? "translate3d(0," + off + "px,0)" : "";
+  };
+  const queue = () => { if (!raf) raf = requestAnimationFrame(pin); };
+  vv.addEventListener("resize", queue); vv.addEventListener("scroll", queue); window.addEventListener("scroll", queue, { passive: true });
+}
 const currentTab = () => { const h = location.hash.slice(1); return TABS.includes(h) ? h : TABS[0]; };
 function setTab(tab, scroll = true) {
   $("app").dataset.tab = tab;
