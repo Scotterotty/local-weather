@@ -89,6 +89,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .track-artists { font-size: .9rem; color: var(--muted); }
 .track-pl { font-size: .85rem; color: var(--muted); margin: 0 !important; }
 .track-pl:empty { display: none; }
+.track-tag { display: inline-block; font: 600 .72rem var(--body); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.track-alt { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: .9rem; }
+.track-alt p { margin: 0 0 6px; }
+.track-alt .track-tag { margin: 0 4px 0 0; }
+.track-season { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; margin: 2px 0 6px; cursor: pointer; }
 .track-links { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 0 !important; }
 .track-links a { font: 500 .85rem var(--body); text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--fg); }
 .track-links a.spotify { background: #1db954; border-color: #1db954; color: #08200f; }
@@ -230,7 +235,7 @@ footer .term { font-size: .8rem; }
 }
 :root[data-look="retro"] .label, :root[data-look="retro"] .look-sec h4, :root[data-look="retro"] .explain h3 { color: #ff7fd0; letter-spacing: .06em; }
 :root[data-look="retro"] .panel, :root[data-look="retro"] dialog.explain { border-color: rgb(255 95 200 / .42); box-shadow: 0 0 18px -8px rgb(255 79 216 / .7); }
-:root[data-look="retro"] header button { border-color: #2de2e6; box-shadow: var(--look-glow); }
+:root[data-look="retro"] header button:not(.place-btn, .sub-btn) { border-color: #2de2e6; box-shadow: var(--look-glow); }
 :root[data-look="retro"] .now .big { text-shadow: 0 0 18px rgb(45 226 230 / .45); }
 :root[data-look="retro"] .chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #2de2e6, var(--look-glow); }
 :root[data-look="retro"] .chart path[stroke] { filter: drop-shadow(0 0 4px rgb(45 226 230 / .8)); }
@@ -292,6 +297,23 @@ footer .term { font-size: .8rem; }
 .alm-all > summary::after, .alm-sec > summary::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform .2s; }
 .alm-all[open] > summary::after, .alm-sec[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
 .alm-all > summary .label { margin: 0; }
+/* Earthquakes */
+.qk-list { display: grid; gap: 2px; }
+.qk-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
+.qk-row:first-child { border-top: 0; }
+.qk-txt { display: grid; gap: 2px; min-width: 0; }
+.qk-place { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qk-sub { color: var(--muted); font-size: .85rem; }
+.qk-mag { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 1rem var(--display); font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.qk-m1 { background: color-mix(in srgb, #e0a100 22%, transparent); }
+.qk-m2 { background: color-mix(in srgb, #e07000 30%, transparent); }
+.qk-m3, .qk-m4, .qk-m5 { background: #c62828; color: #fff; }
+.qk-felt { border-left: 4px solid #c62828; background: color-mix(in srgb, #c62828 9%, transparent); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.qk-felt .k { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #c62828; }
+.qk-felt p { margin: 6px 0 0; }
+.qk-felt .qk-head { font: 700 1.2rem/1.3 var(--display); margin-top: 4px; }
+.qk-tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, #e07000 22%, transparent); color: var(--fg); vertical-align: 1px; }
+.qk-count { font: 600 .8rem var(--body); color: var(--muted); margin-left: 6px; }
 .sky-line { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .sky-line b { color: var(--fg); font-weight: 600; }
 .sky-line svg { vertical-align: -3px; }
@@ -605,6 +627,38 @@ async function loadAQI(lat, lon) {
   return v != null || u != null ? out : null;
 }
 
+// One answer for "what does the sky look like right now", used by the conditions card, the icon, the
+// Soundtrack and the Weather DJ alike. Airport sensors (ASOS/AWOS) measure clouds with a laser that only
+// reaches about 12,000 ft, so a sky full of high or mid-level cloud is reported as "Clear" or "Mostly Clear".
+// When the station says clear-ish but the forecasters' grid for this hour says mostly cloudy or cloudy
+// the cloudier forecast wins (same rule as WidgetUpdateWorker.skyWords on Android). Rain, snow, storms and fog from the station always win.
+function cloudRank(desc) {
+  const s = (desc || "").toLowerCase();
+  if (/thunder|t-storm|snow|sleet|flurr|ice|freezing|rain|shower|drizzle|fog|haze|smoke|mist|dust/.test(s)) return -1;
+  if (/overcast|^cloudy|mostly cloudy|considerable cloud/.test(s)) return 3;
+  if (/partly|partial|scattered clouds/.test(s)) return 2;
+  if (/mostly (sunny|clear)|mainly clear|few clouds/.test(s)) return 1;
+  if (/sunny|clear|fair/.test(s)) return 0;
+  return -1;
+}
+function skyCoverNow(grid) {
+  const now = Date.now();
+  for (const v of grid?.properties?.skyCover?.values || []) {
+    const [start, dur] = v.validTime.split("/");
+    const t0 = new Date(start).getTime(), t1 = t0 + Math.max(1, isoHours(dur)) * 36e5;
+    if (now >= t0 && now < t1) return v.value;
+  }
+  return null;
+}
+function skyWords(obsDesc, fcDesc, grid, stationId) {
+  const cover = skyCoverNow(grid);
+  const o = cloudRank(obsDesc), f = cloudRank(fcDesc);
+  if (!obsDesc) return { desc: fcDesc, skyCover: cover };
+  if (o === -1 || o === 3 || f !== 3) return { desc: obsDesc, skyCover: cover };
+  return { desc: fcDesc, skyCover: cover,
+    stationSky: obsDesc, skyNote: `${stationId} reports ${obsDesc.toLowerCase()}, but its cloud sensor only sees up to about 12,000 ft. The forecast for this hour has ${cover != null ? cover + "% of the sky covered" : "more cloud"}, so the higher clouds are counted too.` };
+}
+
 // National Weather Service (US only). Forecaster-reviewed grid forecast + real station observations.
 async function loadNWS(lat, lon) {
   const pt = await getJSON(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`);
@@ -674,7 +728,7 @@ async function loadNWS(lat, lon) {
     const tempC = o.temperature.value;
     const feels = o.heatIndex?.value ?? o.windChill?.value ?? tempC;
     cur = {
-      tempC, feelsC: feels, desc: o.textDescription || h0.shortForecast,
+      tempC, feelsC: feels, ...skyWords(o.textDescription, h0.shortForecast, grid, obs.st.stationIdentifier),
       humidity: o.relativeHumidity?.value, dewC: o.dewpoint?.value,
       windKmh: o.windSpeed?.value, windDir: compass(o.windDirection?.value), gustKmh: o.windGust?.value,
       pressureHpa: o.barometricPressure?.value != null ? o.barometricPressure.value / 100 : null, pressure3hAgo,
@@ -720,7 +774,7 @@ async function loadNWS(lat, lon) {
     current: cur, hourly, days: days.slice(0, 7),
     alerts: (alerts?.features || []).map((f) => f.properties).map((a) => ({
       event: a.event, headline: a.headline, severity: a.severity,
-      text: [a.description, a.instruction].filter(Boolean).join("\n\n"), ends: a.ends || a.expires
+      text: [a.description, a.instruction].filter(Boolean).join("\n\n"), ends: a.ends || a.expires, onset: a.onset || a.effective
     }))
   };
 }
@@ -1259,6 +1313,15 @@ const TERMS = {
   }
 };
 
+// When an alert is in effect: "until 10 PM" today, "until Tue 10 PM" another day, and "Tue 4 AM to 10 PM" for one
+// that hasn't started yet, so a watch for Tuesday never reads as ending tonight.
+function alertWhen(a) {
+  const now = new Date(), start = a.onset ? new Date(a.onset) : null, end = a.ends ? new Date(a.ends) : null;
+  const at = (d, ref) => d.toLocaleString(undefined, { ...(d.toDateString() === ref.toDateString() ? {} : { weekday: "short" }), hour: "numeric", ...(d.getMinutes() ? { minute: "2-digit" } : {}) });
+  if (start && start - now > 5 * 60000) return ` ${at(start, now)}${end ? ` to ${at(end, start)}` : ""}`;
+  return end ? ` until ${at(end, now)}` : "";
+}
+
 function explain(key, arg) {
   const tm = TERMS[key];
   if (!tm) return;
@@ -1388,6 +1451,12 @@ function openLook() {
     <section class="look-sec"><h4>Units</h4><div class="chips">
       ${[["F", "°F, mph, inches"], ["C", "°C, km/h, mm"]].map(([id, l]) => chip(`data-units="${id}"`, l, units === id, true)).join("")}
     </div></section>
+    ${NATIVE_APP && !CHORES_APP ? `<section class="look-sec"><h4>Alert notifications</h4><div class="chips">
+      ${[["watches", "Watches and warnings"], ["all", "Everything, advisories too"], ["off", "Off"]].map(([id, l]) => chip(`data-alert-notify="${id}"`, l, alertNotify === id, true)).join("")}
+    </div><p class="sub-h">Your phone gets a notification when the National Weather Service issues an alert for where you are. Checked about every 15 minutes. ${termBtn("alerts", "What's the difference?")} If none ever arrive, allow them in your phone's Settings › Apps › Sunnyloha › Notifications.</p></section>
+    <section class="look-sec"><h4>Earthquake notifications</h4><div class="chips">
+      ${[["felt", "Ones you'd likely feel"], ["strong", "Strong ones only"], ["off", "Off"]].map(([id, l]) => chip(`data-quake-notify="${id}"`, l, quakeNotify === id, true)).join("")}
+    </div><p class="sub-h">A notification right after a quake, usually within a few minutes, from the USGS. "Likely feel" means about ${termBtn("magnitude", "magnitude")} 3.5 or more within 60 miles, or bigger ones farther away. "Strong" means 5 or more. For seconds of warning before shaking, keep Android's own ${termBtn("shakealert", "Earthquake Alerts")} on.</p></section>` : ""}
     <p class="sub-h" style="margin:0;color:var(--muted);font-size:.82rem">Look: the same colors and fonts as Flaw Patrol.</p>
     <section class="look-sec"><h4>Style</h4><div class="chips">
       ${STYLES.map((x) => chip(`data-look-style="${x.id}" title="${x.sub}"`, x.label, look.style === x.id, true)).join("")}
@@ -1414,6 +1483,16 @@ function openLook() {
   $("explainClose").onclick = () => $("explain").close();
   $("explainBody").querySelectorAll("[data-units]").forEach((b) => (b.onclick = () => {
     units = b.dataset.units; store.set(LS.units, units); shareWithWidget(); render(); openLook();
+  }));
+  $("explainBody").querySelectorAll("[data-alert-notify]").forEach((b) => (b.onclick = () => {
+    alertNotify = b.dataset.alertNotify;
+    window.Capacitor?.Plugins?.Preferences?.set({ key: "lw.alertNotify", value: alertNotify }).catch(() => {});
+    openLook();
+  }));
+  $("explainBody").querySelectorAll("[data-quake-notify]").forEach((b) => (b.onclick = () => {
+    quakeNotify = b.dataset.quakeNotify;
+    window.Capacitor?.Plugins?.Preferences?.set({ key: "lw.quakeNotify", value: quakeNotify }).catch(() => {});
+    openLook();
   }));
   $("explainBody").querySelectorAll("[data-look-style]").forEach((b) => (b.onclick = () => saveLook({ style: b.dataset.lookStyle })));
   $("explainBody").querySelectorAll("[data-look-mode]").forEach((b) => (b.onclick = () => saveLook({ mode: b.dataset.lookMode })));
@@ -1466,7 +1545,7 @@ function render() {
   ].filter(([, , v]) => v !== "–");
 
   const alerts = d.alerts.length ? `<section class="alerts" aria-label="Weather alerts"><div class="hint">${termBtn("alerts", "What do advisories, watches and warnings mean?")}</div>${d.alerts.map((a) => `
-    <details class="alert"><summary>${esc(a.event)}${a.ends ? ` until ${esc(new Date(a.ends).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))}` : ""}</summary>
+    <details class="alert"><summary>${esc(a.event)}${esc(alertWhen(a))}</summary>
     <p>${esc(a.text || a.headline)}</p></details>`).join("")}</section>` : "";
 
   $("app").innerHTML = `
@@ -1492,6 +1571,7 @@ function render() {
           ${more.length ? `<div class="stats">${more.map(cell).join("")}</div>` : ""}
           <div class="sky-more">${len ? `${Math.floor(len)} h ${Math.round((len % 1) * 60)} m of daylight · ` : ""}${mp.name} moon</div>
           <div class="obs">${c.station ? `${termBtn("station", "Measured")} at ${esc(c.station)}${c.stationKm != null ? `, ${units === "F" ? Math.round(c.stationKm / 1.609) + " mi" : Math.round(c.stationKm) + " km"} away` : ""}, at ${fmtTime(c.observedAt)}${c.official === false ? " (volunteer station, no airport station reporting nearby)" : ""}` : `Current values from the forecast (${termBtn("station", "no recent station report")} nearby)`}</div>
+          ${c.skyNote ? `<div class="obs">${esc(c.skyNote)}</div>` : ""}
         </details>`;
     })()}
   </section>
@@ -1527,6 +1607,7 @@ function render() {
   </section>
 
   <div id="radarSlot"></div>
+  <div id="quakesSlot"></div>
   <div id="favSlot"></div>
   <div id="wordSlot"></div>
   <div id="skySlot"></div>
@@ -1539,6 +1620,7 @@ function render() {
   if (typeof mountSky === "function") mountSky();
   if (typeof mountSoundtrack === "function") mountSoundtrack();
   if (typeof mountAlmanac === "function") mountAlmanac();
+  if (typeof mountQuakes === "function") mountQuakes();
   renderTonight();
   setTab(currentTab(), false);
   if (typeof refreshChoresWeather === "function") refreshChoresWeather();
@@ -1625,6 +1707,12 @@ async function load() {
   render();
 }
 
+// Android app: weather alert notifications ("watches" = watches and warnings, "all", "off"). Read by AlertWorker.java.
+let alertNotify = "watches";
+window.Capacitor?.Plugins?.Preferences?.get({ key: "lw.alertNotify" }).then((r) => { if (r?.value) alertNotify = r.value; }).catch(() => {});
+let quakeNotify = "felt";
+window.Capacitor?.Plugins?.Preferences?.get({ key: "lw.quakeNotify" }).then((r) => { if (r?.value) quakeNotify = r.value; }).catch(() => {});
+
 // In the Android app, share location and units with the home-screen widget.
 function shareWithWidget() {
   const prefs = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.Preferences : null;
@@ -1694,10 +1782,13 @@ applyLook();
 // ---------- tabs ----------
 // The tab lives in the address (#sky, #learn, #music) so the phone's back button goes back to the last tab.
 // The Android/iOS app leaves out the Chores tab (and its slide-out Weather panel); the web version keeps it.
+// The separate Chores Android app (it adds "SunnylohaChores" to its user agent) shows only Chores, with no tab bar.
 const NATIVE_APP = !!window.Capacitor?.isNativePlatform?.();
-const TABS = NATIVE_APP ? ["weather", "sky", "learn", "music"] : ["weather", "sky", "learn", "music", "chores"];
-if (NATIVE_APP) { document.querySelector('#tabs [data-tab="chores"]')?.remove(); $("choresRoot").remove(); }
-const currentTab = () => { const h = location.hash.slice(1); return TABS.includes(h) ? h : "weather"; };
+const CHORES_APP = NATIVE_APP && /\bSunnylohaChores\b/.test(navigator.userAgent);
+const TABS = CHORES_APP ? ["chores"] : NATIVE_APP ? ["weather", "sky", "learn", "music"] : ["weather", "sky", "learn", "music", "chores"];
+if (NATIVE_APP && !CHORES_APP) { document.querySelector('#tabs [data-tab="chores"]')?.remove(); $("choresRoot").remove(); }
+if (CHORES_APP) { $("tabs").style.display = "none"; document.body.style.paddingBottom = "env(safe-area-inset-bottom)"; document.title = "Chores"; }
+const currentTab = () => { const h = location.hash.slice(1); return TABS.includes(h) ? h : TABS[0]; };
 function setTab(tab, scroll = true) {
   $("app").dataset.tab = tab;
   // Chores has its own container, so weather refreshes never redraw it while someone is typing or ticking boxes.
@@ -1789,6 +1880,7 @@ reviveCache();
 locate();
 </script>
 <script src="almanac.js?v=__V__"></script>
+<script src="quakes.js?v=__V__"></script>
 <script src="vendor/astronomy/astronomy.browser.min.js?v=2.1.19"></script>
 <script src="vendor/satellite/satellite.min.js?v=5.0.0"></script>
 <script src="sky.js?v=__V__"></script>

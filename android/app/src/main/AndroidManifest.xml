@@ -22,12 +22,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Spotify sign-in comes back here (Weather DJ) -->
+            <!-- Spotify sign-in comes back here (Weather DJ). The scheme is the app id, so only Sunnyloha answers it. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.scotterotty.localweather" android:host="spotify" />
+                <data android:scheme="${applicationId}" android:host="spotify" />
             </intent-filter>
 
         </activity>
@@ -63,6 +63,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Weather alert notifications (Android 13+ asks the person first) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />

@@ -102,6 +102,7 @@ public class WidgetUpdateWorker extends Worker {
     /** Fetch and redraw. Used by WorkManager and by the alarm/tap receiver. Returns false on a network failure. */
     static boolean update(Context ctx) {
         WidgetRefreshReceiver.scheduleNext(ctx);   // keep the alarm chain going whatever happens below
+        AlertWorker.checkSoon(ctx);                 // alarms get through Battery Saver more often than WorkManager
         double[] loc = location(ctx);
         if (loc == null) {
             render(ctx, null, "Open the app once to set your location");
@@ -167,13 +168,13 @@ public class WidgetUpdateWorker extends Worker {
         } catch (Exception e) { return "Current location"; }
     }
 
-    private static boolean celsius(Context ctx) {
+    static boolean celsius(Context ctx) {
         String u = ctx.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE).getString("lw.units", "F");
         return u != null && u.contains("C");
     }
 
     // ---------- data sources ----------
-    private static JSONObject get(String url) throws Exception {
+    static JSONObject get(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(15000);
@@ -261,9 +262,8 @@ public class WidgetUpdateWorker extends Worker {
             JSONArray al = get("https://api.weather.gov/alerts/active?point=" + ll).getJSONArray("features");
             if (al.length() > 0) {
                 JSONObject ap = al.getJSONObject(0).getJSONObject("properties");
-                String until = ap.isNull("ends") ? ap.optString("expires", "") : ap.optString("ends", "");
-                Date u = until.isEmpty() ? null : isoH.parse(until);
-                s.note = "⚠️ " + ap.optString("event") + (u != null ? " until " + new SimpleDateFormat("h a", Locale.getDefault()).format(u) : "");
+                String w = AlertWorker.when(ap);   // "until Tue 10 PM", not just "until 10 PM"
+                s.note = "⚠️ " + ap.optString("event") + (w.isEmpty() ? "" : " " + w);
                 s.noteAlert = true;
             }
         } catch (Exception ignored) { }
@@ -294,7 +294,7 @@ public class WidgetUpdateWorker extends Worker {
                         if (t != null && when != null && System.currentTimeMillis() - when.getTime() <= OBS_MAX_AGE_MS) {
                             s.tempC = t;
                             String d = o.optString("textDescription");
-                            if (!d.isEmpty()) s.desc = d;
+                            if (!d.isEmpty()) s.desc = skyWords(d, h0.optString("shortForecast"));
                             s.station = id;
                             Double rh = num(o, "relativeHumidity"), ws = num(o, "windSpeed"), wd = num(o, "windDirection");
                             if (rh != null) s.humidity = rh;
@@ -390,6 +390,24 @@ public class WidgetUpdateWorker extends Worker {
             if (s.note == null && pop >= 40) s.note = nowcast(hd, pop, t);
         }
         return s;
+    }
+
+    // Same rule as skyWords() in the app: airport cloud sensors only reach about 12,000 ft, so when the station
+    // says clear/mostly clear/partly cloudy but this hour's forecast says mostly cloudy or cloudy, the forecast wins.
+    // Rain, snow, storms and fog from the station always win.
+    static int cloudRank(String desc) {
+        String d = desc == null ? "" : desc.toLowerCase(Locale.US);
+        if (d.matches(".*(thunder|t-storm|snow|sleet|flurr|ice|freezing|rain|shower|drizzle|fog|haze|smoke|mist|dust).*")) return -1;
+        if (d.matches("(cloudy|.*(overcast|mostly cloudy|considerable cloud)).*")) return 3;
+        if (d.matches(".*(partly|partial|scattered clouds).*")) return 2;
+        if (d.matches(".*(mostly sunny|mostly clear|mainly clear|few clouds).*")) return 1;
+        if (d.matches(".*(sunny|clear|fair).*")) return 0;
+        return -1;
+    }
+
+    static String skyWords(String obsDesc, String fcDesc) {
+        int o = cloudRank(obsDesc), f = cloudRank(fcDesc);
+        return (o == -1 || o == 3 || f != 3) ? obsDesc : fcDesc;
     }
 
     // ---------- conditions: one word for the sky, an emoji, and a background ----------

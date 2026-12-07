@@ -36,17 +36,24 @@ jobs:
           npm ci
           npx cap sync android
 
-      - name: Build APK
+      # Two apps: Sunnyloha (local-weather.apk) and Chores (chores.apk), which install side by side.
+      - name: Build APKs
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../local-weather.apk
+          ./gradlew assembleSunnylohaDebug assembleChoresDebug --no-daemon
+          cp app/build/outputs/apk/sunnyloha/debug/app-sunnyloha-debug.apk ../local-weather.apk
+          cp app/build/outputs/apk/chores/debug/app-chores-debug.apk ../chores.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: local-weather-apk
           path: local-weather.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chores-apk
+          path: chores.apk
 
       # Keeps one always-current download link: Releases > "Latest Android build"
       - name: Publish to the rolling release
@@ -55,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android-latest --yes --cleanup-tag || true
-          gh release create android-latest local-weather.apk \
+          gh release create android-latest local-weather.apk chores.apk \
             --title "Latest Android build" \
-            --notes "Built from ${GITHUB_SHA::7}. Open this page on your Android phone, tap local-weather.apk, and install it." \
+            --notes "Built from ${GITHUB_SHA::7}. Open this page on your Android phone and tap local-weather.apk (Sunnyloha) or chores.apk (Chores) to install it. They install side by side." \
             --prerelease

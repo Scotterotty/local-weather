@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Chores app is the same web app opened straight to Chores: it swaps Sunnyloha's weather widget for a Chores widget. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <receiver android:name=".WeatherWidget" tools:node="remove" />
+        <receiver android:name=".WidgetRefreshReceiver" tools:node="remove" />
+
+        <receiver
+            android:name=".ChoresWidget"
+            android:label="Chores"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/chores_widget_info" />
+        </receiver>
+
+        <!-- Pick whose chores a widget shows when it's added -->
+        <activity
+            android:name=".ChoresWidgetConfigure"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

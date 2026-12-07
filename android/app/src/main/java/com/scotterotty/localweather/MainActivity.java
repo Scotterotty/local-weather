@@ -3,6 +3,10 @@ package com.scotterotty.localweather;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.core.app.ActivityCompat;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -17,12 +21,34 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        if (!"com.scotterotty.localweather".equals(getPackageName())) return;
+        // Weather alert notifications: on by default for watches and warnings. Android 13+ shows its "Allow
+        // notifications?" prompt once; after that it's Settings > Apps > Sunnyloha > Notifications.
+        if (AlertWorker.shouldAskPermission(this)) {
+            ActivityCompat.requestPermissions(this, new String[]{"android.permission.POST_NOTIFICATIONS"}, 41);
+        }
+        AlertWorker.sync(this);
+    }
+
+    @Override
     public void onPause() {
         super.onPause();
+        // The Chores app (same code, its own app id) has its own widget and no Weather DJ. Redraw the Chores widget now and
+        // again shortly after, since the page saves its latest checkmarks a moment after the tap.
+        if (!"com.scotterotty.localweather".equals(getPackageName())) {
+            ChoresWidget.refreshAll(this);
+            final Context app = getApplicationContext();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> ChoresWidget.refreshAll(app), 1500);
+            return;
+        }
         // The app may have just found a new location or changed units; bring the widget up to date.
         WidgetUpdateWorker.refreshNow(this);
         // Weather DJ may have been turned on or off.
         SpotifyDjWorker.sync(this);
+        // Alert notifications may have been turned on or off in Settings.
+        AlertWorker.sync(this);
     }
 
     /** Spotify sends you back to com.scotterotty.localweather://spotify?code=...; hand the code to the web app (dj.js). */
