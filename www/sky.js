@@ -729,18 +729,21 @@ async function refreshSky() {
   renderSky();
   const jobs = [], busy = sky.busy || (sky.busy = new Set());
   // Each kind of data is fetched once at a time, even if the app re-renders while it's loading.
-  const job = (name, p) => { if (busy.has(name)) return; busy.add(name); jobs.push(p.finally(() => busy.delete(name))); };
+  // The key is part of the name, so a slow lookup for an old place can't block the one for where you are now.
+  // It takes a function, not a promise, so nothing is sent at all while the same lookup is still running
+  // (Overpass only allows a couple of queries at a time from one phone, and extra ones get turned away).
+  const job = (name, start) => { name += "@" + key; if (busy.has(name)) return; busy.add(name); jobs.push(start().finally(() => busy.delete(name))); };
   if (!sky.clouds || Date.now() - sky.cloudsAt > 30 * 6e4) {
     sky.loading = true;
-    job("clouds", loadClouds(lat, lon).then((c) => { if (sky.key === key) { sky.clouds = c; sky.cloudsAt = Date.now(); } }).catch(() => {}).finally(() => { sky.loading = false; }));
+    job("clouds", () => loadClouds(lat, lon).then((c) => { if (sky.key === key) { sky.clouds = c; sky.cloudsAt = Date.now(); } }).catch(() => {}).finally(() => { sky.loading = false; }));
   }
-  if (!sky.dark) job("dark", loadDarkSpots(lat, lon).then(async (v) => {
+  if (!sky.dark) job("dark", () => loadDarkSpots(lat, lon).then(async (v) => {
     if (sky.key !== key) return;
     sky.dark = v; sky.darkErr = false; renderSky();
     sky.spotClouds = await loadSpotClouds(v.spots).catch(() => null); sky.spotCloudsAt = Date.now();
   }).catch(() => { if (sky.key === key) sky.darkErr = true; }));
-  else if (!sky.spotClouds || Date.now() - sky.spotCloudsAt > 3 * 36e5) job("spotclouds", loadSpotClouds(sky.dark.spots).then((c) => { if (sky.key === key) { sky.spotClouds = c; sky.spotCloudsAt = Date.now(); } }).catch(() => {}));
-  if (sky.iss === null || sky.iss === false || Date.now() - sky.issAt > 36e5) job("iss", loadIssTle().then((tle) => { if (sky.key === key) { sky.iss = issPasses(tle, lat, lon); sky.issAt = Date.now(); } }).catch(() => { if (sky.key === key) sky.iss = false; }));
+  else if (!sky.spotClouds || Date.now() - sky.spotCloudsAt > 3 * 36e5) job("spotclouds", () => loadSpotClouds(sky.dark.spots).then((c) => { if (sky.key === key) { sky.spotClouds = c; sky.spotCloudsAt = Date.now(); } }).catch(() => {}));
+  if (sky.iss === null || sky.iss === false || Date.now() - sky.issAt > 36e5) job("iss", () => loadIssTle().then((tle) => { if (sky.key === key) { sky.iss = issPasses(tle, lat, lon); sky.issAt = Date.now(); } }).catch(() => { if (sky.key === key) sky.iss = false; }));
   await Promise.all(jobs.map((j) => j.then(() => renderSky())));
   renderSky();
 }
