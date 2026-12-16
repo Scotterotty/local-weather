@@ -144,11 +144,17 @@ public class WidgetUpdateWorker extends Worker {
                 }
             } catch (SecurityException ignored) { }
         }
+        // saved = {lat, lon, when the app set it (0 if unknown)}
         double[] saved = savedLocation(ctx);
-        if (best != null && (saved == null || System.currentTimeMillis() - best.getTime() < 6 * 3600 * 1000L)) {
-            return new double[]{best.getLatitude(), best.getLongitude()};
-        }
-        return saved;
+        if (best == null) return saved == null ? null : new double[]{saved[0], saved[1]};
+        // A rough cell/Wi-Fi fix (several km off) can put the widget in the next town over, so it only
+        // counts when it is reasonably accurate.
+        boolean rough = best.hasAccuracy() && best.getAccuracy() > 2000;
+        long fixAge = System.currentTimeMillis() - best.getTime();
+        // Whichever is newer wins, so the widget shows the same place as the app right after it is opened.
+        boolean useFix = saved == null
+            || (!rough && fixAge < 6 * 3600 * 1000L && best.getTime() > saved[2]);
+        return useFix ? new double[]{best.getLatitude(), best.getLongitude()} : new double[]{saved[0], saved[1]};
     }
 
     private static double[] savedLocation(Context ctx) {
@@ -156,7 +162,7 @@ public class WidgetUpdateWorker extends Worker {
             String raw = ctx.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE).getString("lw.lastLoc", null);
             if (raw == null) return null;
             JSONObject o = new JSONObject(raw);
-            return new double[]{o.getDouble("lat"), o.getDouble("lon")};
+            return new double[]{o.getDouble("lat"), o.getDouble("lon"), o.optDouble("at", 0)};
         } catch (Exception e) { return null; }
     }
 
